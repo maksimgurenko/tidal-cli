@@ -44,6 +44,8 @@ func (w writer) Prepare(id music.PlaylistID, changes []edit.Change) (review.Prep
 		return nil, review.ErrUnusable
 	}
 	switch changes[0].Op {
+	case edit.OpEdit, edit.OpDelete:
+		return w.prepareDetails(id, changes)
 	case edit.OpAdd:
 		return w.prepareAdd(id, changes)
 	}

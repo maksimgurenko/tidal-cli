@@ -40,7 +40,9 @@ type Failure struct {
 	Code, Message string
 }
 
-func (f *Failure) Error() string { return fmt.Sprintf("error[%s] %s", f.Code, f.Message) }
+func (f *Failure) Error() string {
+	return fmt.Sprintf("error[%s] %s", visible(f.Code), visible(f.Message))
+}
 
 // Fail takes presentation-safe messages only. Never forward raw service errors.
 func Fail(exit int, code, message string) error { return &Failure{exit, code, message} }
@@ -56,7 +58,7 @@ func Status(stderr io.Writer, err error) int {
 			f = &Failure{130, "INTERRUPTED", "Command interrupted."}
 		}
 	}
-	fmt.Fprintln(stderr, f)
+	_ = writeAndFlush(stderr, []byte(f.Error()+"\n"))
 	return f.Exit
 }
 
@@ -151,15 +153,14 @@ func NewRoot(g Gates, handlers map[string]Handler) *cobra.Command {
 
 func isHelp(s string) bool { return s == "-h" || s == "--help" }
 func showHelp(out io.Writer, path string) error {
-	_, err := io.WriteString(out, help(path))
-	return err
+	return writeAndFlush(out, []byte(help(path)))
 }
 func unknown(cmd *cobra.Command, arg string) error {
 	suggestion := cmd.CommandPath()
 	if names := cmd.SuggestionsFor(arg); len(names) > 0 {
 		suggestion += " " + names[0]
 	}
-	return Fail(2, "UNKNOWN_COMMAND", fmt.Sprintf("Unknown %q. Try %s --help.", arg, suggestion))
+	return Fail(2, "UNKNOWN_COMMAND", fmt.Sprintf("Unknown %s. Try %s --help.", Quote(arg), suggestion))
 }
 
 // Execute isolates Cobra from the composition root and accepts only public paths.

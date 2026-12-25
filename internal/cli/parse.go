@@ -87,6 +87,9 @@ func (c command) parse(args []string) (Input, bool, error) {
 			}
 		}
 		in.Options[key] = append(in.Options[key], value)
+		if key == "from" || key == "exclude" {
+			in.addSource(value, key == "exclude")
+		}
 	}
 	if err := in.validateOptions(); err != nil {
 		return in, false, err

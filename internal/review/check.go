@@ -46,7 +46,7 @@ func (a Approval) check(ctx context.Context, p Proposal) (Writer, error) {
 	return live.Writer, err
 }
 
-func (p Proposal) compare(ctx context.Context, live Observation) error {
+func (p Proposal) checkAccess(live Observation) error {
 	if live.AccountID == "" || live.Country == "" {
 		return ErrEvidence
 	}
@@ -67,13 +67,20 @@ func (p Proposal) compare(ctx context.Context, live Observation) error {
 	if live.Evidence == nil {
 		return ErrEvidence
 	}
+	return nil
+}
+
+func (p Proposal) compare(ctx context.Context, live Observation) error {
+	if err := p.checkAccess(live); err != nil {
+		return err
+	}
 	done := len(p.Progress.Verified)
 	switch p.Plan.Target {
 	case edit.Collection:
 		return p.membership(ctx, live.Evidence, done)
 	case edit.NewPlaylist, edit.Playlist:
 		if p.Plan.Target == edit.Playlist || done > 0 {
-			want, err := p.expectedBefore()
+			want, err := p.expectedAfter(done)
 			if err != nil {
 				return err
 			}
@@ -132,8 +139,7 @@ func (p Proposal) membership(ctx context.Context, e Evidence, done int) error {
 	return nil
 }
 
-func (p Proposal) expectedBefore() (music.Snapshot, error) {
-	n := len(p.Progress.Verified)
+func (p Proposal) expectedAfter(n int) (music.Snapshot, error) {
 	if n == 0 {
 		return p.Plan.Before, nil
 	}

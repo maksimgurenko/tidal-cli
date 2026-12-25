@@ -62,12 +62,12 @@ func (w writer) Prepare(id music.PlaylistID, changes []edit.Change) (review.Prep
 	return &prepared{w, wire}, nil
 }
 
-func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (int, error) {
+func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (review.Response, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	r, err := http.NewRequestWithContext(ctx, p.wire.Method, p.origin+p.wire.Path, strings.NewReader(p.wire.Body))
 	if err != nil {
-		return 0, review.ErrUnusable
+		return review.Response{}, review.ErrUnusable
 	}
 	r.URL.RawQuery = p.wire.Query
 	r.GetBody = nil
@@ -75,7 +75,7 @@ func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (int, e
 	r.Header.Set("Accept", "application/vnd.api+json")
 	r.Header.Set("Idempotency-Key", p.wire.Key)
 	if err := p.signer(r, "playlists.write"); err != nil {
-		return 0, err
+		return review.Response{}, err
 	}
 	// A fresh, direct HTTP/1.1 connection has no stale pooled connection
 	// to retry. RoundTrip never follows redirects, even for keyed requests.
@@ -83,12 +83,17 @@ func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (int, e
 	protocols.SetHTTP1(true)
 	tr := &http.Transport{Protocols: protocols, DisableKeepAlives: true}
 	if err := step.Consume(p.wire); err != nil {
-		return 0, err
+		return review.Response{}, err
 	}
 	res, err := tr.RoundTrip(r)
 	if err != nil {
-		return 0, review.ErrUnverified
+		return review.Response{}, review.ErrUnverified
 	}
 	res.Body.Close()
-	return res.StatusCode, nil
+	reply := review.Response{Status: res.StatusCode}
+	switch res.StatusCode {
+	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusTooManyRequests:
+		reply.Refused = true
+	}
+	return reply, nil
 }

@@ -44,12 +44,20 @@ func (s stepStore) RecordStep(ctx context.Context, p review.Proposal, state stri
 	return nil
 }
 
+func (s stepStore) Checkpoint(ctx context.Context, p review.Proposal, state string) error {
+	if s.scenario == "readback-commit" {
+		return errors.New("failed checkpoint")
+	}
+	return s.Profile.Checkpoint(ctx, p, state)
+}
+
 func TestJ03J08K16Dispatch(t *testing.T) {
 	for _, tc := range []struct {
 		name, state   string
 		sends, status int
 	}{
-		{"accepted", "unverified", 1, 200}, {"redirect", "unverified", 1, 307}, {"drop", "unverified", 1, 0},
+		{"accepted", "verified", 1, 200}, {"lost", "verified", 1, 0}, {"mismatch", "unverified", 1, 200},
+		{"refused", "failed", 1, 429}, {"conflict", "unverified", 1, 409}, {"readback-commit", "unverified", 1, 200}, {"redirect", "unverified", 1, 307}, {"drop", "unverified", 1, 0},
 		{"commit", "stopped", 0, 0}, {"before", "stopped", 0, 0}, {"after", "unverified", 0, 0},
 		{"expired", "expired", 0, 0}, {"cancel", "stopped", 0, 0}, {"cancel-fault", "unverified", 0, 0}, {"response", "unverified", 1, 0},
 	} {
@@ -64,6 +72,10 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 					case "/v2/playlists/p7":
 						fmt.Fprint(w, `{"data":{"type":"playlists","id":"p7","attributes":{"name":"Gym","accessType":"UNLISTED"},"relationships":{"owners":{"data":[{"type":"users","id":"u1"}]}}}}`)
 					case "/v2/playlists/p7/relationships/items":
+						if sends.Load() > 0 && (tc.name == "accepted" || tc.name == "lost" || tc.name == "readback-commit") {
+							fmt.Fprint(w, `{"data":[{"type":"tracks","id":"101","meta":{"itemId":"e71"}}]}`)
+							return
+						}
 						fmt.Fprint(w, `{"data":[{"type":"tracks","id":"101","meta":{"itemId":"e71"}},{"type":"tracks","id":"101","meta":{"itemId":"e73"}}]}`)
 					default:
 						t.Error(r.URL)
@@ -88,7 +100,9 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 				switch tc.name {
 				case "redirect":
 					http.Redirect(w, r, "/redirected", 307)
-				case "drop":
+				case "refused", "conflict":
+					w.WriteHeader(tc.status)
+				case "drop", "lost":
 					conn, _, _ := w.(http.Hijacker).Hijack()
 					conn.Close()
 				default:
@@ -136,11 +150,11 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 					}()
 				}
 				p, err := review.Approve(ctx, a, id)
-				if err == nil {
-					t.Fatal("unverified success")
+				if (err == nil) != (tc.state == "verified") {
+					t.Fatal(p.State, err)
 				}
 				exit := cli.Status(io.Discard, approvalError(p, err))
-				if tc.state == "unverified" && exit != 8 || tc.name == "cancel" && exit != 130 {
+				if tc.state == "failed" && exit != 7 || tc.state == "verified" && exit != 0 || tc.state == "unverified" && exit != 8 || tc.name == "cancel" && exit != 130 {
 					t.Fatal(exit, err)
 				}
 			}()
@@ -154,7 +168,7 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 			if err != nil || p.State != tc.state || !p.Progress.Valid(1) {
 				t.Fatal(p.State, err)
 			}
-			if tc.state == "unverified" && len(p.Progress.Unverified) != 1 || tc.state != "unverified" && len(p.Progress.Pending) != 1 {
+			if (len(p.Progress.Unverified) == 1) != (tc.state == "unverified") || (len(p.Progress.Failed) == 1) != (tc.state == "failed") || (len(p.Progress.Verified) == 1) != (tc.state == "verified") {
 				t.Fatal("wrong partition")
 			}
 			raw, _ := json.Marshal(p.Progress)
@@ -162,7 +176,7 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 				t.Fatal("credential in evidence")
 			}
 			if tc.name != "before" && tc.name != "commit" {
-				if len(p.Progress.Attempts) != 1 || p.Progress.Attempts[0].Status != tc.status || p.Progress.Attempts[0].Unsent != (tc.state != "unverified") {
+				if len(p.Progress.Attempts) != 1 || p.Progress.Attempts[0].Status != tc.status || p.Progress.Attempts[0].Unsent != (len(p.Progress.Pending) > 0) {
 					t.Fatal("wrong outcome")
 				}
 			}

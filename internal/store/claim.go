@@ -73,3 +73,16 @@ func (p *Profile) RecordStep(ctx context.Context, r review.Proposal, state strin
 	}
 	return p.transition(ctx, r, r.Deadline, state)
 }
+
+// Checkpoint commits readback and disposition together. The inspection
+// trigger covers interrupted checkpoints and every incomplete result.
+func (p *Profile) Checkpoint(ctx context.Context, r review.Proposal, state string) error {
+	g := r.Progress
+	if (r.State != "in-flight" && r.State != "unverified") || !g.Attempted() {
+		return review.ErrUnusable
+	}
+	if r.Disposition() != state {
+		return review.ErrUnusable
+	}
+	return p.transition(ctx, r, r.Deadline, state)
+}

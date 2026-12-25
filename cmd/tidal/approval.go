@@ -41,11 +41,10 @@ func approvalError(p review.Proposal, err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, review.ErrUnverified) {
-		return cli.Fail(8, "UNVERIFIED", "Outcome uncertain. Inspect with tidal proposal show "+cli.Quote(p.ID)+".")
-	}
 	if p.Progress.Attempted() {
-		return cli.Fail(7, "PARTIAL", "Application stopped. Inspect with tidal proposal show "+cli.Quote(p.ID)+".")
+		if diagnostic := cli.ApplicationResult(p).Diagnostic; diagnostic != nil {
+			return diagnostic
+		}
 	}
 	if errors.Is(err, review.ErrStale) {
 		return cli.Fail(5, "CONFLICT", "Reviewed state or rights changed. Preview again.")

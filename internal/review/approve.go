@@ -13,6 +13,7 @@ var ErrStale = errors.New("reviewed conditions changed")
 type ApprovalStore interface {
 	Reports
 	RecordStep(context.Context, Proposal, string) error
+	Checkpoint(context.Context, Proposal, string) error
 	ActiveScope(context.Context) (Scope, error)
 	CheckReports(context.Context, Scope) error
 	Claim(context.Context, Proposal, time.Time) error

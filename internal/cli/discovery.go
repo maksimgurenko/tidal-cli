@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+
 	"tidal-cli/internal/library"
 	"tidal-cli/internal/music"
 )
@@ -21,7 +22,7 @@ func (in Input) Discover(ctx context.Context, r library.Reader) (string, library
 	if err != nil {
 		return "", library.Result{}, Fail(2, "INVALID_VALUE", "Invalid discovery reference.")
 	}
-	seed := music.ResourceKey{Type: ref.Kind + "s", ID: ref.ID}
+	seed := ref.ResourceKey()
 	opt := in.PageOptions()
 	var result library.Result
 	kind := "track"

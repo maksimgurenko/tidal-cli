@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
 	"time"
@@ -16,11 +17,12 @@ import (
 // Adapters are opened by the selected handler only. Profile is empty for the
 // normal XDG location. Call OnClose as soon as a resource is acquired.
 type runtime struct {
-	Profile string
-	Now     func() time.Time
-	HTTP    *http.Client
-	BaseURL string
-	Secrets interface {
+	Profile                    string
+	Now                        func() time.Time
+	HTTP                       *http.Client
+	BaseURL, TokenURL, AuthURL string
+	Browser                    func(context.Context, string) error
+	Secrets                    interface {
 		Get(service, user string) (string, error)
 		Set(service, user, value string) error
 		Delete(service, user string) error
@@ -63,6 +65,21 @@ func process(rt *runtime, args []string) int {
 	return run(ctx, rt, cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, args)
 }
 
+// Static adapter configuration for production and validation. Policy gates
+// still control every operation. Fixture processes supply separate adapters.
+func systemRuntime() *runtime {
+	return &runtime{
+		Now: time.Now, Gates: buildPolicy(),
+		BaseURL:  "https://openapi.tidal.com",
+		TokenURL: "https://auth.tidal.com/v1/oauth2/token",
+		AuthURL:  "https://login.tidal.com/authorize",
+		HTTP:     &http.Client{Transport: &http.Transport{DisableKeepAlives: true}},
+		Browser: func(ctx context.Context, target string) error {
+			return exec.CommandContext(ctx, "xdg-open", target).Run()
+		},
+	}
+}
+
 func main() {
-	os.Exit(process(&runtime{Now: time.Now, Gates: buildPolicy()}, os.Args[1:]))
+	os.Exit(process(systemRuntime(), os.Args[1:]))
 }

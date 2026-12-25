@@ -154,6 +154,12 @@ var migrations = []string{
 		country TEXT NOT NULL,
 		redirect TEXT
 	) STRICT`,
+	`CREATE TABLE personal_session (
+		id INTEGER PRIMARY KEY CHECK (id = 1) REFERENCES app_settings(id),
+		account_id TEXT NOT NULL CHECK(account_id <> ''),
+		country TEXT NOT NULL CHECK(length(country) = 2),
+		grants TEXT NOT NULL CHECK(grants <> '')
+	) STRICT`,
 }
 
 func (p *Profile) migrate(ctx context.Context, steps []string) error {

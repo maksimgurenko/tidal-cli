@@ -70,6 +70,7 @@ func ApplicationResult(p review.Proposal) Result {
 	reason := "Application stopped with state " + Quote(state) + "."
 	if len(g.Failed) > 0 {
 		reason = fmt.Sprintf("Change %d was refused or skipped.", g.Failed[0])
+		reason += replacementFailure(p, g.Failed[0])
 	}
 	if len(g.Unverified) > 0 {
 		reason = fmt.Sprintf("Change %d could not be verified.", g.Unverified[0])

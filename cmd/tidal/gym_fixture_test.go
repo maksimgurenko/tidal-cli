@@ -31,12 +31,12 @@ type gymTrack struct {
 
 type gymFixture struct {
 	catalogFixture
-	sample               string
-	mu                   sync.Mutex
-	tracks               map[string]gymTrack
-	sources              [][]string
-	trace, writes, saved []string
-	lost, verifying      bool
+	sample                   string
+	mu                       sync.Mutex
+	tracks                   map[string]gymTrack
+	sources                  [][]string
+	trace, writes, saved     []string
+	lost, verifying, created bool
 }
 
 func newGym(t *testing.T, sample string) *gymFixture {
@@ -102,13 +102,21 @@ func (f *gymFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Request)
 	if r.Method != "GET" {
 		b, err := io.ReadAll(r.Body)
 		f.writes = append(f.writes, string(b))
-		if err != nil || r.Method != "POST" || r.URL.RawQuery != "" || r.Header.Get("Authorization") != "Bearer "+fixtureUserToken || r.Header.Get("Idempotency-Key") == "" {
+		deleting := r.Method == "DELETE" && p == gymList && f.created && len(b) == 0
+		if err != nil || (!deleting && r.Method != "POST") || r.URL.RawQuery != "" || r.Header.Get("Authorization") != "Bearer "+fixtureUserToken || r.Header.Get("Idempotency-Key") == "" {
 			t.Error("unexpected mutation", r.Method, p)
 			w.WriteHeader(400)
 			return
 		}
+		if deleting {
+			f.created = false
+			f.saved = nil
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		switch p {
 		case "/v2/playlists":
+			f.created = true
 			if f.lost {
 				panic(http.ErrAbortHandler)
 			}
@@ -142,8 +150,19 @@ func (f *gymFixture) serve(t *testing.T, w http.ResponseWriter, r *http.Request)
 	if f.verifying && strings.HasPrefix(p, gymList) && r.Header.Get("Cache-Control") != "no-cache, no-store" {
 		t.Error("cached verification")
 	}
+	if strings.HasPrefix(p, gymList) && !f.created {
+		t.Error("playlist does not exist")
+		w.WriteHeader(404)
+		return
+	}
 	var ids []string
 	switch p {
+	case "/v2/playlists":
+		if q.Get("filter[owners.id]") != "me" || f.created || r.Header.Get("Authorization") != "Bearer "+fixtureUserToken {
+			t.Error("unexpected owned list read")
+		}
+		io.WriteString(w, `{"data":[]}`)
+		return
 	case "/v2/searchResults":
 		if q.Get("filter[query]") != "gym techno" {
 			t.Error(q)

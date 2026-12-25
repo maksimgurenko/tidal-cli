@@ -96,11 +96,22 @@ func Snapshot(ctx context.Context, rs PlaylistReaders, id music.PlaylistID, rout
 	if err != nil {
 		return music.Snapshot{}, err
 	}
-	result, err := Browse(ctx, p, "", Options{All: true})
+	s, err := p.InspectSnapshot(ctx)
 	if err != nil {
 		return music.Snapshot{}, err
 	}
+	return s, nil
+}
+
+// InspectSnapshot retains a readable prefix on interrupted traversals.
+// Use Snapshot for required reads, which must discard partial results.
+func (p Playlist) InspectSnapshot(ctx context.Context) (music.Snapshot, error) {
+	result, err := Browse(ctx, p, "", Options{All: true})
+	if err != nil && result.Pages == 0 {
+		return music.Snapshot{}, err
+	}
 	m := p.Metadata
+	id := music.PlaylistID(m.Key.ID)
 	s := music.Snapshot{ID: id, Name: m.Name, Description: m.Description, Owner: m.Owner, OwnerID: music.AccountID(m.OwnerID),
 		PlaylistType: m.PlaylistType, Visibility: m.Visibility, Link: m.Link, Revision: m.Revision, Entries: make([]music.Occurrence, len(result.Rows))}
 	for i, r := range result.Rows {
@@ -110,5 +121,5 @@ func Snapshot(ctx context.Context, rs PlaylistReaders, id music.PlaylistID, rout
 		}
 		s.Entries[i] = e
 	}
-	return s, nil
+	return s, err
 }

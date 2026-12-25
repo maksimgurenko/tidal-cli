@@ -106,26 +106,31 @@ func artistFields(credits []music.ArtistCredit) ([]any, []any) {
 	return artists, ids
 }
 
+func availabilityValue(a music.Availability) any {
+	switch a {
+	case music.Available:
+		return "available"
+	case music.Unavailable:
+		return "unavailable"
+	default:
+		return nil
+	}
+}
+
 // TrackRow maps only public fields. Preserve optional arrays, exact decimals,
 // and the one-to-one alignment between artist names and identifiers.
 func TrackRow(t music.Track) Row {
 	artists, ids := artistFields(t.Artists)
-	var seconds, availability any
+	var seconds any
 	if t.Duration != nil {
 		seconds = t.Duration.Seconds()
-	}
-	switch t.Availability {
-	case music.Available:
-		availability = "available"
-	case music.Unavailable:
-		availability = "unavailable"
 	}
 	return Row{
 		"type": "track", "id": known(t.ID), "link": known(t.Link), "title": known(t.Title), "version": known(t.Version),
 		"artists": artists, "artistIds": ids, "album": known(t.Album), "albumId": known(t.AlbumID), "releaseDate": known(t.ReleaseDate),
 		"duration": seconds, "bpm": number(string(t.BPM)), "key": known(t.Key), "scale": known(t.Scale), "explicit": t.Explicit,
 		"popularity": number(string(t.Popularity)), "isrc": known(t.ISRC), "quality": t.Quality, "moods": t.Moods, "region": known(t.Region),
-		"availability": availability, "alternatives": t.Alternatives,
+		"availability": availabilityValue(t.Availability), "alternatives": t.Alternatives,
 	}
 }
 

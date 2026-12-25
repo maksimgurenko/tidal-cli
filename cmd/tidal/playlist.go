@@ -28,7 +28,6 @@ func playlistReaders(rt *runtime, p *store.Profile, app library.Reader) library.
 }
 
 func playlistEntries(ctx context.Context, rt *runtime, in cli.Input) error {
-	ref, _ := cli.ParseRef(in.Args[0], "playlist")
 	p, err := store.Open(ctx)
 	if err != nil {
 		return sessionError(err)
@@ -38,23 +37,26 @@ func playlistEntries(ctx context.Context, rt *runtime, in cli.Input) error {
 		return errors.Join(err, p.Close())
 	}
 	app := tidal.Reader{Client: client, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}
-	var list library.Playlist
-	if ref.Name != "" {
-		user, err := personalLibrary(ctx, rt, p, "playlists.read", "collection.read")
-		if err != nil {
-			return errors.Join(err, p.Close())
-		}
-		row, err := namedPlaylist(ctx, user, ref.Name)
-		if err != nil {
-			return errors.Join(err, p.Close())
-		}
-		list = user.Listed(row, app)
-	} else {
-		list, err = playlistReaders(rt, p, app).Open(ctx, ref.PlaylistID(), cli.PlaylistRoute(in.Args[0]))
-	}
+	list, err := openPlaylist(ctx, rt, p, playlistReaders(rt, p, app), in.Args[0])
 	if err != nil {
 		return errors.Join(readError(err), p.Close())
 	}
 	result, err := library.Browse(ctx, list, in.EntryTrack(), in.PageOptions())
 	return closeAndDeliverPage(p, in, "entry", result, err)
+}
+
+func openPlaylist(ctx context.Context, rt *runtime, p *store.Profile, readers library.PlaylistReaders, raw string) (library.Playlist, error) {
+	ref, _ := cli.ParseRef(raw, "playlist")
+	if ref.Name == "" {
+		return readers.Open(ctx, ref.PlaylistID(), cli.PlaylistRoute(raw))
+	}
+	user, err := personalLibrary(ctx, rt, p, "playlists.read", "collection.read")
+	if err != nil {
+		return library.Playlist{}, err
+	}
+	row, err := namedPlaylist(ctx, user, ref.Name)
+	if err != nil {
+		return library.Playlist{}, err
+	}
+	return user.Listed(row, readers.App), nil
 }

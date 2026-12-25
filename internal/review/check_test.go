@@ -42,3 +42,10 @@ func TestJ13PreflightBindings(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestE19ChangedRegion(t *testing.T) {
+	p := Proposal{Payload: Payload{Scope: Scope{AccountID: "u"}, Country: "MX", Plan: edit.PlanResult{Target: edit.NewPlaylist}}, Progress: &Progress{}}
+	if err := p.compare(t.Context(), Observation{AccountID: "u", Country: "US"}); !errors.Is(err, ErrStale) || p.Progress.Differences[0].Field != "country" {
+		t.Fatal(err, p.Progress)
+	}
+}

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,15 @@ import (
 	"tidal-cli/internal/music"
 	"tidal-cli/internal/review"
 )
+
+type previewCatalog struct {
+	approvalReads
+	tracks map[music.ResourceKey]*music.Track
+}
+
+func (c previewCatalog) Eligibility(_ context.Context, key music.ResourceKey) (music.Track, error) {
+	return *c.tracks[key], nil
+}
 
 func TestJ01J02Freeze(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -27,8 +37,11 @@ func TestJ01J02Freeze(t *testing.T) {
 	name, desc, vis := "Gym", "", "UNLISTED"
 	draft := edit.Draft{Target: edit.NewPlaylist, Operations: []edit.Operation{{Op: edit.OpCreate, Settings: edit.Settings{Name: &name, Description: &desc, Visibility: &vis}}}}
 	intent := review.Intent{Command: "playlist create", Target: edit.NewPlaylist, Duplicates: "keep", Report: json.RawMessage(`{"label":"untrusted"}`), Plan: func(music.Snapshot) (edit.PlanResult, error) { return edit.Compile(draft) }}
+	catalog := previewCatalog{tracks: map[music.ResourceKey]*music.Track{}}
+	env.Evidence = catalog
 	for i := range 52 {
 		tr := &music.Track{ID: music.TrackID(fmt.Sprint(i)), Region: "MX", Availability: music.Available}
+		catalog.tracks[tr.ResourceKey()] = tr
 		draft.Operations = append(draft.Operations, edit.Operation{Op: edit.OpAdd, Track: tr, Ref: tr.ResourceKey(), KeepDuplicates: true})
 		draft.Final = append(draft.Final, edit.Slot{Addition: i + 2})
 		intent.Inputs = append(intent.Inputs, tr.ResourceKey())

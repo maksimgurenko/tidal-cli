@@ -125,7 +125,7 @@ type Environment struct {
 	Scope
 	Country  string
 	Grants   []string
-	Evidence Evidence
+	Evidence LiveEvidence
 	Store    PreviewStore
 	Policy   Policy
 	Now      func() time.Time
@@ -227,15 +227,43 @@ func Preview(ctx context.Context, env Environment, in Intent) (Proposal, error) 
 
 func (env Environment) checkChanges(ctx context.Context, p edit.PlanResult) error {
 	membership := map[string][]music.ResourceKey{}
-	for _, c := range p.Changes {
+	// Only surviving slots need an exact catalog read. Ignore metadata
+	// supplied by the source, including other playlists and piped rows.
+	tracks := map[music.ResourceKey]*music.Track{}
+	var unsafe []string
+	input := 0
+	skipped := map[int]bool{}
+	for _, s := range p.Skips {
+		skipped[s.Input] = true
+	}
+	for i := range p.Changes {
+		c := &p.Changes[i]
 		switch c.Op {
 		case edit.OpAdd:
-			if c.Track == nil || c.Track.Region != env.Country || c.Track.Availability != music.Available {
+			input++
+			for skipped[input] {
+				input++
+			}
+			if tracks[c.Ref] == nil {
+				if env.Evidence == nil {
+					return ErrEvidence
+				}
+				t, err := env.Evidence.Eligibility(ctx, c.Ref)
+				if err != nil {
+					return err
+				}
+				if t.ResourceKey() != c.Ref {
+					return ErrEvidence
+				}
+				tracks[c.Ref] = &t
+			}
+			c.Track = tracks[c.Ref]
+			if c.Track.Region != env.Country || c.Track.Availability != music.Available {
 				reason := "unknown"
-				if c.Track != nil && c.Track.Region == env.Country && c.Track.Availability == music.Unavailable {
+				if c.Track.Region == env.Country && c.Track.Availability == music.Unavailable {
 					reason = "unavailable"
 				}
-				return &Impossible{fmt.Sprintf("track %q streaming eligibility %s in %s", c.Ref.ID, reason, env.Country)}
+				unsafe = append(unsafe, fmt.Sprintf("input %d track %q streaming eligibility %s in %s", input, c.Ref.ID, reason, env.Country))
 			}
 		case edit.OpSave, edit.OpUnsave:
 			refs, ok := membership[c.Ref.Type]
@@ -251,6 +279,19 @@ func (env Environment) checkChanges(ctx context.Context, p edit.PlanResult) erro
 				return &Impossible{"membership does not match planned change"}
 			}
 		}
+	}
+	if len(unsafe) > 0 {
+		return &Impossible{strings.Join(unsafe, ", ")}
+	}
+	if len(tracks) > 0 {
+		for _, request := range p.Requests {
+			for i, slot := range request.Slots {
+				if slot.Addition > 0 {
+					request.After.Entries[i].Track = p.Changes[slot.Addition-1].Track
+				}
+			}
+		}
+		copy(p.After.Entries, p.Requests[len(p.Requests)-1].After.Entries)
 	}
 	return nil
 }

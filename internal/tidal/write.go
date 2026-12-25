@@ -34,8 +34,18 @@ type prepared struct {
 func (p *prepared) Request() review.Request { return p.wire }
 
 func (w writer) Prepare(id music.PlaylistID, changes []edit.Change) (review.Prepared, error) {
-	if w.signer == nil || len(changes) == 0 || len(changes) > edit.MaxBatch || id == "" || id == "." || id == ".." || strings.ContainsAny(string(id), "/\\") {
+	if w.signer == nil || len(changes) == 0 || len(changes) > edit.MaxBatch {
 		return nil, review.ErrUnusable
+	}
+	if changes[0].Op == edit.OpCreate && id == "" && len(changes) == 1 {
+		return w.prepareCreate(changes[0].Settings)
+	}
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(string(id), "/\\") {
+		return nil, review.ErrUnusable
+	}
+	switch changes[0].Op {
+	case edit.OpAdd:
+		return w.prepareAdd(id, changes)
 	}
 	type meta struct {
 		ItemID music.ItemID `json:"itemId"`
@@ -89,11 +99,14 @@ func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (review
 	if err != nil {
 		return review.Response{}, review.ErrUnverified
 	}
-	res.Body.Close()
+	defer res.Body.Close()
 	reply := review.Response{Status: res.StatusCode}
 	switch res.StatusCode {
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusTooManyRequests:
 		reply.Refused = true
+	}
+	if p.wire.Method == http.MethodPost && strings.HasPrefix(p.wire.Path, "/v2/playlists") {
+		return playlistReply(p.wire.Path, res.Body, reply)
 	}
 	return reply, nil
 }

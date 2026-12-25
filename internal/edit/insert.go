@@ -24,12 +24,16 @@ func insert(d Draft, tracks []music.Track, at int, keep bool) (PlanResult, error
 	if at < 1 || at > len(entries)+1 {
 		return PlanResult{}, fmt.Errorf("insertion position must be between 1 and %d", len(entries)+1)
 	}
+	return Compile(insertTracks(d, tracks, at, keep))
+}
+
+func insertTracks(d Draft, tracks []music.Track, at int, keep bool) Draft {
 	var anchor music.ItemID
-	if at <= len(entries) {
-		anchor = entries[at-1].ItemID
+	if at <= len(d.Before.Entries) {
+		anchor = d.Before.Entries[at-1].ItemID
 	}
 	present := map[music.ResourceKey]bool{}
-	for _, e := range entries {
+	for _, e := range d.Before.Entries {
 		present[e.Resource] = true
 	}
 	seen := map[music.ResourceKey]bool{}
@@ -49,5 +53,5 @@ func insert(d Draft, tracks []music.Track, at int, keep bool) (PlanResult, error
 		seen[ref] = true
 	}
 	d.Final = slices.Insert(OriginalSlots(d.Before), at-1, inserted...)
-	return Compile(d)
+	return d
 }

@@ -80,6 +80,11 @@ func fixtureCommand(t *testing.T, profile string, service *httptest.Server, now 
 	}
 	cmd := exec.Command(exe, append([]string{"-test.run=^TestFixtureCLI$", "--"}, args...)...)
 	cmd.Env = []string{"TMPDIR=" + os.TempDir(), "HOME=" + profile, "XDG_STATE_HOME=" + profile, "FIXTURE_PROFILE=" + profile, "FIXTURE_URL=" + service.URL, "FIXTURE_NOW=" + now.Format(time.RFC3339Nano)}
+	// Go sets this for instrumented children. Keep coverage output out of
+	// both the synthetic profile and the CLI diagnostic stream.
+	if dir := os.Getenv("GOCOVERDIR"); dir != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir)
+	}
 	return cmd
 }
 
@@ -120,7 +125,13 @@ func fixtureMain(args []string) int {
 	// This is a dedicated test process. Never inherit host settings, including
 	// on manual invocations without a parent fixtureCommand.
 	writeOption := os.Getenv("FIXTURE_WRITE")
+	coverDir := os.Getenv("GOCOVERDIR")
 	os.Clearenv()
+	if coverDir != "" {
+		if err := os.Setenv("GOCOVERDIR", coverDir); err != nil {
+			return 1
+		}
+	}
 	for _, key := range []string{"HOME", "XDG_STATE_HOME"} {
 		if err := os.Setenv(key, profile); err != nil {
 			return 1

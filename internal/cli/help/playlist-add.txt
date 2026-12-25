@@ -1,0 +1,20 @@
+Usage  tidal playlist add TARGET (TRACK... | --stdin) [OPTIONS]
+
+Append tracks in order. TARGET is a playlist ID, link or name:NAME.
+TRACK is a track ID or link. Typed IDs such as track:101 also work.
+  --stdin            Read one tidal JSON track result instead of arguments
+  --at N             Insert before position N (1 = first, size + 1 = end)
+  --duplicates MODE  skip (default) or keep, including repeats in this batch
+  --json             Structured preview without prompting
+  --no-prompt        Leave the preview pending
+  -h, --help         Show this help
+
+Examples
+  tidal playlist add p8 101 102 --at 1
+  tidal search track Run --json | tidal playlist add p8 --stdin
+
+Preview only until you explicitly approve. Review the resulting order.
+Use the full proposal ID before the 30-minute review deadline.
+  tidal proposal show ID       Review a pending preview
+  tidal proposal approve ID    Apply that exact preview
+  tidal proposal reject ID     Discard it

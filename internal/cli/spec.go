@@ -41,7 +41,7 @@ var commands = []command{
 	{"mix list", "", "List personal mixes.", "--all", page},
 	{"mix tracks", "(MIX_ID | daily | discovery | new-release)", "List tracks from a personal mix.", "daily", projection},
 	{"recommend", "REF...", "Rank suggestions from track or playlist seeds. Repeat --exclude-artist for multiple artists.", "track:101 --exclude-artist 7", "exclude-artist " + projection},
-	{"select", "", "Build a selection or rerun saved rules.", "--from favorites --bpm 130-145 --duration 40m", "from rules save-rules exclude exclude-artist key scale year max-popularity clean max-per-artist space-artists duplicates order bpm duration count section fields"},
+	{"select", "", "Build a selection or rerun saved rules.", "--from favorites --bpm 130-145 --duration 40m", "from rules save-rules exclude " + ruleOptions + " fields"},
 	{"playlist list", "", "Browse personal playlists. Filter names by substring.", "--scope owned --name Gym", "scope name " + projection},
 	{"playlist entries", "P", "List every occurrence in order or filter by exact track.", "p8 --track 101", "track " + projection},
 	{"playlist find", "T", "Find every occurrence in personal playlists.", "101 --scope owned", "scope fields"},
@@ -134,7 +134,7 @@ func (c command) help() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Usage  tidal %s [OPTIONS]\n", strings.TrimSpace(c.path+" "+c.usage))
 	if c.path == "select" {
-		b.WriteString("Use --from SOURCE at least once, or --rules NAME without overrides.\nSOURCE is favorites, playlist:ID, album:ID, artist:ID or similar:TRACK_ID.\nChoose --count or --duration. Sections replace both and --bpm.\nUse unique single-word labels and whole minutes or seconds (40m or 240s).\n")
+		b.WriteString("Use --from SOURCE at least once, or --rules NAME without overrides.\nSign in to save or rerun rules. Choose an unused name on this account.\nSaved rules cannot be removed, renamed or overwritten through this CLI.\nExample  tidal select --from favorites --save-rules Gym\n         tidal select --rules Gym --fields id --json\nSOURCE is favorites, playlist:ID, album:ID, artist:ID or similar:TRACK_ID.\nChoose --count or --duration. Sections replace both and --bpm.\nUse unique single-word labels and whole minutes or seconds (40m or 240s).\n")
 	}
 	fmt.Fprintf(&b, "\n%s\n", c.description)
 	if strings.HasPrefix(c.usage, "REF") {

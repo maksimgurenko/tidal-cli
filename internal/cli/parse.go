@@ -87,6 +87,9 @@ func (c command) parse(args []string) (Input, bool, error) {
 			}
 		}
 		in.Options[key] = append(in.Options[key], value)
+		if key == "from" || key == "exclude" {
+			in.addSource(value, key == "exclude")
+		}
 	}
 	if err := in.validateOptions(); err != nil {
 		return in, false, err
@@ -268,7 +271,9 @@ func (i Input) validateArgs() error {
 		min, max, fixed = 1, 1, "artist"
 	case "album tracks":
 		min, max, fixed = 1, 1, "album"
-	case "mix tracks", "proposal show", "proposal reject", "proposal approve", "proposal retry":
+	case "proposal show", "proposal reject", "proposal approve", "proposal retry":
+		min, max = 1, 1
+	case "mix tracks":
 		min, max = 1, 1
 		if n > 0 && !validID(a[0]) {
 			return invalid

@@ -69,7 +69,9 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 		return nil, err
 	}
 	var b bytes.Buffer
-	if r.Kind == "proposal" {
+	if r.preview != nil {
+		renderPreview(&b, *r.preview, values.Data[0])
+	} else if r.Kind == "proposal" {
 		for _, row := range values.Data {
 			for _, key := range slices.Sorted(maps.Keys(row)) {
 				if key != "changes" {
@@ -88,6 +90,15 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 		}
 	} else if len(values.Data) > 0 {
 		columns := r.Columns
+		if path == "analyze tempo" && values.Data[0]["positions"] != nil {
+			row := values.Data[0]
+			fmt.Fprintf(&b, "Playlist %s\n", cell("playlistId", row["playlistId"]))
+			values.Data = nil
+			if err := json.Unmarshal(row["positions"], &values.Data); err != nil {
+				return nil, err
+			}
+			columns = []string{"position", "bpm"}
+		}
 		if len(columns) == 0 && path == "playlist list" {
 			columns = strings.Fields("id name owner ownerId visibility trackCount entryCount duration")
 		}
@@ -120,7 +131,11 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	if values.Report != nil {
+	if values.Report != nil && path == "select" {
+		if err := writeSelectionText(&b, values.Report); err != nil {
+			return nil, err
+		}
+	} else if values.Report != nil {
 		fmt.Fprintf(&b, "Untrusted report: %s\n", cell("", values.Report))
 	}
 	if r.Page != nil && r.Page.Next != nil {

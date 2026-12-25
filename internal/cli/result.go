@@ -5,6 +5,8 @@ import (
 	"io"
 	"regexp"
 	"strings"
+
+	"tidal-cli/internal/review"
 )
 
 // Row contains public presentation fields only. Map service and domain types
@@ -30,6 +32,7 @@ type Result struct {
 	Columns []string `json:"-"`
 	// Optional sanitized diagnostic for incomplete reads or stopped applications.
 	Diagnostic *Failure `json:"-"`
+	preview    *review.Proposal
 }
 
 func (r Result) outcome() *Failure {

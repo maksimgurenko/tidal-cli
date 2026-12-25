@@ -34,6 +34,8 @@ func sessionError(err error) error {
 		return cli.Fail(3, "SETUP", session.ErrSetup.Error())
 	case errors.Is(err, session.ErrSignedIn):
 		return cli.Fail(3, "SIGNED_IN", session.ErrSignedIn.Error())
+	case errors.Is(err, session.ErrCleanup):
+		return cli.Fail(3, "KEYRING", session.ErrCleanup.Error())
 	case errors.Is(err, session.ErrKeyring):
 		return cli.Fail(3, "KEYRING", session.ErrKeyring.Error())
 	case errors.Is(err, session.ErrCredentials):

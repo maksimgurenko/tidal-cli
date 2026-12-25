@@ -44,6 +44,7 @@ type Proposal struct {
 	State    string
 	Deadline time.Time
 	Revision int
+	Progress *Progress
 }
 
 var (

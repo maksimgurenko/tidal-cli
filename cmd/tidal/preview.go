@@ -28,6 +28,13 @@ func removePreview(ctx context.Context, rt *runtime, in cli.Input) error {
 }
 
 func previewRemoval(ctx context.Context, rt *runtime, p *store.Profile, in cli.Input) (review.Proposal, error) {
+	scope, err := p.ActiveScope(ctx)
+	if err == nil {
+		err = p.CheckReports(ctx, scope)
+	}
+	if err != nil {
+		return review.Proposal{}, cli.PreviewError(sessionError(err), "")
+	}
 	ref, _ := cli.ParseRef(in.Args[0], "playlist")
 	scopes := []string{"playlists.read"}
 	if ref.Name != "" {

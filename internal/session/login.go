@@ -91,6 +91,11 @@ func callback(ctx context.Context, cfg oauth2.Config, open Browser) (string, str
 }
 
 func (s *Personal) SignIn(ctx context.Context, open Browser, access ...string) (Identity, error) {
+	if _, id, err := s.Profile.LogoutCleanup(ctx); err != nil {
+		return Identity{}, err
+	} else if id != "" {
+		return Identity{}, ErrCleanup
+	}
 	app, err := LoadApp(ctx, s.Profile)
 	if err != nil {
 		return Identity{}, err

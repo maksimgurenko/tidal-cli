@@ -29,6 +29,8 @@ func PreviewError(err error, id string) error {
 	var impossible *review.Impossible
 	var inspect *review.InspectionRequired
 	switch {
+	case errors.Is(err, review.ErrUnusable):
+		return Fail(4, "UNUSABLE_PROPOSAL", "Use a full usable proposal ID from tidal proposal list.")
 	case errors.Is(err, review.ErrRenamed):
 		return Fail(5, "CONFLICT", "Playlist name changed during resolution. Preview again.")
 	case errors.As(err, &disagreement):

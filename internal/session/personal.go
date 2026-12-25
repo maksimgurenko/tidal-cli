@@ -20,6 +20,8 @@ import (
 )
 
 type Profile interface {
+	LogoutCleanup(context.Context) (string, string, error)
+	FinishLogout(context.Context, string, string) error
 	Settings
 	Session(context.Context) (string, string, []string, error)
 	SaveSession(context.Context, string, string, []string) error

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -45,9 +46,10 @@ func (p *Profile) InsertProposal(ctx context.Context, scope review.Scope, id str
 func (p *Profile) Load(ctx context.Context, scope review.Scope, id string) (review.Proposal, error) {
 	var data []byte
 	var deadline string
+	var progress sql.NullString
 	r := review.Proposal{ID: id}
-	err := p.db.QueryRowContext(ctx, `SELECT payload,state,deadline,revision FROM proposals
- WHERE id=? AND client_id=? AND account_id=?`, id, scope.ClientID, scope.AccountID).Scan(&data, &r.State, &deadline, &r.Revision)
+	err := p.db.QueryRowContext(ctx, `SELECT payload,state,deadline,revision,progress FROM proposals
+ WHERE id=? AND client_id=? AND account_id=?`, id, scope.ClientID, scope.AccountID).Scan(&data, &r.State, &deadline, &r.Revision, &progress)
 	if errors.Is(err, sql.ErrNoRows) {
 		return review.Proposal{}, review.ErrUnusable
 	}
@@ -60,6 +62,24 @@ func (p *Profile) Load(ctx context.Context, scope review.Scope, id string) (revi
 	}
 	r.Deadline, err = time.Parse(time.RFC3339Nano, deadline)
 	if err != nil || r.State == "pending" && !r.Deadline.Equal(r.Expires) {
+		return review.Proposal{}, review.ErrUnusable
+	}
+	if progress.Valid {
+		if json.Unmarshal([]byte(progress.String), &r.Progress) != nil || r.Progress == nil || !r.Progress.Valid(len(r.Plan.Changes)) {
+			return review.Proposal{}, review.ErrUnusable
+		}
+	}
+	switch r.State {
+	case "pending", "rejected":
+		if r.Progress != nil {
+			return review.Proposal{}, review.ErrUnusable
+		}
+	case "expired":
+	case "checking", "in-flight", "verified", "failed", "partial", "stale", "stopped", "recoverable", "unverified":
+		if r.Progress == nil {
+			return review.Proposal{}, review.ErrUnusable
+		}
+	default:
 		return review.Proposal{}, review.ErrUnusable
 	}
 	return r, nil

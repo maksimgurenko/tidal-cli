@@ -86,7 +86,10 @@ func (p *Profile) initialize(ctx context.Context) error {
 	}
 	p.db = db
 	db.SetMaxOpenConns(1)
-	return p.migrate(ctx, migrations)
+	if err := p.migrate(ctx, migrations); err != nil {
+		return err
+	}
+	return p.recoverReports(ctx)
 }
 
 func privateFile(path string) error {
@@ -162,6 +165,7 @@ var migrations = []string{
 	) STRICT`,
 	proposalSchema,
 	rulesMigration,
+	reportsMigration,
 }
 
 func (p *Profile) migrate(ctx context.Context, steps []string) error {

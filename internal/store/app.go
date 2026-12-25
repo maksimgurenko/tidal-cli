@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 )
 
 // AppSettings returns empty values when no app has been configured.
@@ -22,5 +23,23 @@ func (p *Profile) SaveAppSettings(ctx context.Context, clientID, country, redire
 	return storageError(err)
 }
 
-// AccountCountry is empty while signed out. T09 adds the personal session.
-func (p *Profile) AccountCountry(ctx context.Context) (string, error) { return "", ctx.Err() }
+// Session holds only public metadata. An empty account means signed out.
+func (p *Profile) Session(ctx context.Context) (id, country string, grants []string, err error) {
+	var scopes string
+	err = p.db.QueryRowContext(ctx, "SELECT account_id,country,grants FROM personal_session WHERE id=1").Scan(&id, &country, &scopes)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil, nil
+	}
+	return id, country, strings.Fields(scopes), storageError(err)
+}
+
+func (p *Profile) SaveSession(ctx context.Context, id, country string, grants []string) error {
+	_, err := p.db.ExecContext(ctx, `INSERT INTO personal_session VALUES(1,?,?,?)
+ ON CONFLICT(id) DO UPDATE SET account_id=excluded.account_id,country=excluded.country,grants=excluded.grants`, id, country, strings.Join(grants, " "))
+	return storageError(err)
+}
+
+func (p *Profile) AccountCountry(ctx context.Context) (string, error) {
+	_, country, _, err := p.Session(ctx)
+	return country, err
+}

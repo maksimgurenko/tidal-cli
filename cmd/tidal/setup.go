@@ -20,7 +20,14 @@ func secrets(rt *runtime) session.Keyring {
 }
 
 func sessionError(err error) error {
+	for _, kind := range []error{session.ErrCallback, session.ErrLogin, session.ErrIdentity, session.ErrSignIn, session.ErrAccess} {
+		if errors.Is(err, kind) {
+			return cli.Fail(3, "AUTH", kind.Error())
+		}
+	}
 	switch {
+	case errors.Is(err, session.ErrPersonal):
+		return cli.Fail(1, "AUTH_SERVICE", session.ErrPersonal.Error())
 	case errors.Is(err, store.ErrBusy):
 		return cli.Fail(1, "BUSY", "Local profile is in use.")
 	case errors.Is(err, session.ErrSetup):
@@ -53,6 +60,6 @@ func setup(ctx context.Context, rt *runtime, in cli.Input) error {
 }
 
 func catalog(ctx context.Context, rt *runtime, p *store.Profile) (*http.Client, string, error) {
-	c, country, err := session.Catalog(ctx, p, secrets(rt), rt.HTTP, rt.BaseURL, rt.BaseURL+"/v1/oauth2/token", rt.Now)
+	c, country, err := session.Catalog(ctx, p, secrets(rt), rt.HTTP, rt.BaseURL, rt.TokenURL, rt.Now)
 	return c, country, sessionError(err)
 }

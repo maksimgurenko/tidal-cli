@@ -67,7 +67,7 @@ func fixtureRuntime(profile, base string, now time.Time) (*runtime, error) {
 	for path := range registered {
 		enabled[path] = true
 	}
-	return &runtime{Profile: profile, Now: func() time.Time { return now }, BaseURL: base, HTTP: client, Secrets: fakeRing(profile), Gates: cli.Gates{Enabled: enabled, MaxEntries: 100, MaxRequests: 25}}, nil
+	return &runtime{Profile: profile, Now: func() time.Time { return now }, BaseURL: base, TokenURL: base + "/v1/oauth2/token", AuthURL: base + "/authorize", Browser: fixtureBrowser(base), HTTP: client, Secrets: fakeRing(profile), Gates: cli.Gates{Enabled: enabled, MaxEntries: 100, MaxRequests: 25}}, nil
 }
 
 // fixtureCommand runs real registered handlers in an isolated child. Supply a

@@ -23,6 +23,9 @@ func renderPreview(b *bytes.Buffer, p review.Proposal, row textRow) {
 	if plan.Target == edit.Playlist {
 		renderSnapshot(b, "Before", plan.Before, nil)
 	}
+	if len(plan.Requests) > 1 && plan.Changes[0].Op == edit.OpMove {
+		fmt.Fprintln(b, "Warning · stopping between moves may leave a partial order.")
+	}
 	for i, r := range plan.Requests {
 		fmt.Fprintf(b, "Request %d\n", i+1)
 		for _, c := range plan.Changes[r.First-1 : r.Last] {

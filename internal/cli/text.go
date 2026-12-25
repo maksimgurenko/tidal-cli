@@ -88,6 +88,9 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 		}
 	} else if len(values.Data) > 0 {
 		columns := r.Columns
+		if len(columns) == 0 && path == "playlist list" {
+			columns = strings.Fields("id name owner ownerId visibility trackCount entryCount duration")
+		}
 		if len(columns) == 0 && path == "search track" {
 			columns = strings.Fields("id title artists album version duration")
 		}

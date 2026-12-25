@@ -1,0 +1,32 @@
+package main
+
+import (
+	"context"
+	"net/http"
+
+	"tidal-cli/internal/library"
+	"tidal-cli/internal/session"
+	"tidal-cli/internal/store"
+	"tidal-cli/internal/tidal"
+)
+
+type uncachedReads struct{ http.RoundTripper }
+
+func (r uncachedReads) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
+	req.Header.Set("Cache-Control", "no-cache, no-store")
+	return r.RoundTripper.RoundTrip(req)
+}
+
+// writeEvidence binds independent reads to the verified personal session
+// under the caller's profile lock. It grants no authority to send a change.
+func writeEvidence(ctx context.Context, rt *runtime, p *store.Profile, grants ...string) (library.Evidence, session.Identity, error) {
+	client, me, err := personal(ctx, rt, p, grants...)
+	if err != nil {
+		return library.Evidence{}, session.Identity{}, err
+	}
+	fresh := *client
+	fresh.Transport = uncachedReads{client.Transport}
+	reader := tidal.Reader{Client: &fresh, Country: me.Country, BaseURL: rt.BaseURL, Now: rt.Now}
+	return library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}, me, nil
+}

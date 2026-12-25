@@ -50,6 +50,10 @@ func (r revisionReader) ReadPage(ctx context.Context, q Query, link string) (Pag
 }
 
 func matching[T any](ctx context.Context, p Personal, read func(Personal) (T, error), compare func(T, T) error) (T, error) {
+	return matchingReads(ctx, p, func(p Personal, _ map[string]string) (T, error) { return read(p) }, compare)
+}
+
+func matchingReads[T any](ctx context.Context, p Personal, read func(Personal, map[string]string) (T, error), compare func(T, T) error) (T, error) {
 	var zero T
 	if p.Reader == nil || p.AccountID == "" {
 		return zero, ErrAccess
@@ -60,7 +64,7 @@ func matching[T any](ctx context.Context, p Personal, read func(Personal) (T, er
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	first, err := read(p)
+	first, err := read(p, firstReader.revisions)
 	if err != nil {
 		return zero, err
 	}
@@ -68,7 +72,7 @@ func matching[T any](ctx context.Context, p Personal, read func(Personal) (T, er
 		return zero, err
 	}
 	p.Reader = secondReader
-	second, err := read(p)
+	second, err := read(p, secondReader.revisions)
 	if err != nil {
 		return zero, err
 	}
@@ -87,9 +91,29 @@ func matching[T any](ctx context.Context, p Personal, read func(Personal) (T, er
 }
 
 func (e Evidence) Playlist(ctx context.Context, id music.PlaylistID) (music.Snapshot, error) {
-	return matching(ctx, e.Personal, func(p Personal) (music.Snapshot, error) {
+	return e.SourcePlaylist(ctx, id, PersonalPlaylist)
+}
+
+// SourcePlaylist uses the same two complete observations as a destination,
+// with public and unfamiliar sources routed through the catalog first.
+func (e Evidence) SourcePlaylist(ctx context.Context, id music.PlaylistID, route PlaylistRoute) (music.Snapshot, error) {
+	var app Reader
+	if route != PersonalPlaylist {
+		if e.Catalog == nil {
+			return music.Snapshot{}, ErrAccess
+		}
+		var err error
+		app, err = e.Catalog(ctx)
+		if err != nil {
+			return music.Snapshot{}, err
+		}
+	}
+	return matchingReads(ctx, e.Personal, func(p Personal, revisions map[string]string) (music.Snapshot, error) {
 		rs := PlaylistReaders{Personal: func(context.Context) (Reader, error) { return p, nil }}
-		s, err := Snapshot(ctx, rs, id, PersonalPlaylist)
+		if app != nil {
+			rs.App = revisionReader{app, revisions}
+		}
+		s, err := Snapshot(ctx, rs, id, route)
 		if err != nil {
 			return music.Snapshot{}, err
 		}

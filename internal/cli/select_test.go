@@ -13,6 +13,8 @@ import (
 	"tidal-cli/internal/selection"
 )
 
+const selectionExample = `{"status":"ok","kind":"track","data":[{"id":"101"}],"report":{"sources":[{"source":"playlist:p4","excluded":false,"examined":1,"complete":true}],"constraints":{"duplicates":"skip","duration":300,"clean":false,"space-artists":false},"selected":[{"section":1,"origins":[{"sourceIndex":1,"position":1,"entryId":"e1","seed":null}]}],"sections":[{"label":null,"bpmMin":null,"bpmMax":null,"target":300,"achieved":240,"partialDuration":false,"gap":60,"excess":0,"selected":1,"excluded":{"duplicate":0,"excludedSource":0,"unavailable":0,"unknownAvailability":0,"unknownDuration":0,"unknownBpm":0,"outsideBpm":0,"key":0,"scale":0,"year":0,"maxPopularity":0,"clean":0,"excludeArtist":0,"maxPerArtist":0}}],"adjacent":[]}}`
+
 func TestT18JSONExample(t *testing.T) {
 	var out bytes.Buffer
 	in := Input{Path: "select", Options: map[string][]string{"fields": {"id"}, "duration": {"5m"}, "json": {"true"}}, Streams: Streams{Out: &out}}
@@ -30,9 +32,8 @@ func TestT18JSONExample(t *testing.T) {
 	if err := in.Deliver(r); err != nil {
 		t.Fatal(err)
 	}
-	const example = `{"status":"ok","kind":"track","data":[{"id":"101"}],"report":{"sources":[{"source":"playlist:p4","excluded":false,"examined":1,"complete":true}],"constraints":{"duplicates":"skip","duration":300,"clean":false,"space-artists":false},"selected":[{"section":1,"origins":[{"sourceIndex":1,"position":1,"entryId":"e1","seed":null}]}],"sections":[{"label":null,"bpmMin":null,"bpmMax":null,"target":300,"achieved":240,"partialDuration":false,"gap":60,"excess":0,"selected":1,"excluded":{"duplicate":0,"excludedSource":0,"unavailable":0,"unknownAvailability":0,"unknownDuration":0,"unknownBpm":0,"outsideBpm":0,"key":0,"scale":0,"year":0,"maxPopularity":0,"clean":0,"excludeArtist":0,"maxPerArtist":0}}],"adjacent":[]}}`
 	var got, want any
-	if json.Unmarshal(out.Bytes(), &got) != nil || json.Unmarshal([]byte(example), &want) != nil || !reflect.DeepEqual(got, want) {
+	if json.Unmarshal(out.Bytes(), &got) != nil || json.Unmarshal([]byte(selectionExample), &want) != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal(out.String())
 	}
 	delete(in.Options, "json")

@@ -18,7 +18,7 @@ func insertPreview(ctx context.Context, rt *runtime, in cli.Input) error {
 		return err
 	}
 	var ref cli.Ref
-	if in.Path == "playlist add" {
+	if in.Path != "playlist create" {
 		ref, _ = cli.ParseRef(in.Args[0], "playlist")
 	}
 	return previewIntent(ctx, rt, in, ref, func(target cli.Ref) review.Intent {

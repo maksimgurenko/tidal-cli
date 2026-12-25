@@ -33,6 +33,11 @@ func (in Input) InsertIntent(ref Ref, ids []string) review.Intent {
 		intent.Plan = func(music.Snapshot) (edit.PlanResult, error) {
 			return edit.Create(in.CreationSettings(in.Args[0]), tracks, keep)
 		}
+	} else if in.Path == "playlist rotate" {
+		intent.Positions = in.ProtectedPositions()
+		intent.Plan = func(s music.Snapshot) (edit.PlanResult, error) {
+			return edit.Rotate(s, tracks, in.Int("max-size"), intent.Positions, keep)
+		}
 	} else {
 		intent.Plan = func(s music.Snapshot) (edit.PlanResult, error) {
 			at := len(s.Entries) + 1

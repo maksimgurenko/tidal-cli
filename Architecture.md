@@ -214,6 +214,8 @@ A practical first slice is G03 with local fixtures. Then connect a paged read pa
 
 ## Validation gates
 
+Development, debugging, CI and [T51](tickets/T51.md) use only isolated synthetic profiles, fake credentials and clocks, and Go httptest loopback servers. Reject unexpected requests and redirects. T45–50 rehearse the following gates offline. Only [T52](tickets/T52.md) may run live subchecks and sign off the candidate. Require T44 safety, proven live read prerequisites and Max’s explicit approval of each exact full proposal ID before each live change, including setup and cleanup. Mock success confers no live permissions.
+
 These are proposed acceptance thresholds, with **no live pass claimed**. Record the app tier, region, fixture or source IDs, observed counts, first failure and elapsed times without credentials. Each owner keeps the dependent path disabled until its check passes.
 
 | Stage and owner | Smallest useful evidence and decision |

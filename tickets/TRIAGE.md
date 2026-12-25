@@ -17,7 +17,7 @@ Only these three are ready. T03 can parse inputs and inject fakes while T01 owns
 
 ## Recommended queue
 
-**P0** search and inspection · **P1** workout and first fixture edit · **P2** broader features and gates · **P3** release. T39 analysis can wait until after both live journeys. All tickets feed [T51](T51.md).
+**P0** search and inspection · **P1** workout and first fixture edit · **P2** broader features and gates · **P3** release. T39 analysis can wait until after both rehearsals. All tickets feed [T52](T52.md) through the offline candidate.
 
 Follow the prerequisites. Skip blocked rows and continue independent work. **Wait** means dependencies only. **Clarify** also needs the routing decision below. **External** also needs authorization and real evidence.
 
@@ -33,7 +33,7 @@ Follow the prerequisites. Skip blocked rows and continue independent work. **Wai
 | [T08](T08.md) | P0 | Wait | T07 | Test ranked search, ISRC, suggestions and continuation. |
 | [T09](T09.md) | P0 | Wait | T02 T06 | Simulate PKCE, grant expansion and refresh with client ID. |
 | [T10](T10.md) | P0 | Clarify | T08 T09 | Resolve mixed references and show same-ISRC alternatives. |
-| [T45](T45.md) | P0 | External | T10 | Prove clean signed-out catalog routes and rights evidence. |
+| [T45](T45.md) | P0 | Wait | T10 | Prove clean signed-out catalog routes and rights evidence. |
 | [T11](T11.md) | P0 | Clarify | T07 T09 | Read paged entries by ID or link without collapsing copies. |
 | [T12](T12.md) | P0 | Wait | T11 | Resolve owned/saved lists, ambiguity and membership. |
 | [T13](T13.md) | P1 | Wait | T10 | Add ordered release, similar and radio readers. |
@@ -55,11 +55,11 @@ Follow the prerequisites. Skip blocked rows and continue independent work. **Wai
 | [T14](T14.md) | P2 | Wait | T07 T09 | Verify mix grants and ordered tracks for pipe tests. |
 | [T15](T15.md) | P2 | Wait | T12 T13 | Merge all seed credits before paging recommendations. |
 | [T19](T19.md) | P2 | Wait | T18 | Save account rules and recompute against changed sources. |
-| [T46](T46.md) | P0/P2 | External | T14 T15 T19 T25 T45 | Finish grant, source, logout and rule-isolation checks after early P0 probe. |
+| [T46](T46.md) | P0/P2 | Wait | T14 T15 T19 T25 T45 | Finish grant, source, logout and rule-isolation checks after early P0 probe. |
 | [T32](T32.md) | P2 | Wait | T10 T30 | Verify created ID before append. Recheck every insertion’s eligibility. |
 | [T33](T33.md) | P2 | Wait | T18 T32 | Use ordered row IDs only. Preserve reports. Pipes never approve. |
 | [T43](T43.md) | P2 | Wait | T15 T19 T20 T33 | Rehearse Gym, shortfall and lost creation response offline. |
-| [T47](T47.md) | P2 | External | T43 T46 | Measure clean tracks, at most two per artist, on complete sources. |
+| [T47](T47.md) | P2 | Wait | T43 T46 | Measure clean tracks, at most two per artist, on complete sources. |
 | [T34](T34.md) | P2 | Wait | T30 | Distinguish metadata edits, clear and verified deletion. |
 | [T35](T35.md) | P2 | Wait | T16 T30 | Freeze moves, stable sorts and shuffles. Test reversal. |
 | [T36](T36.md) | P2 | Wait | T31 T32 | Verify replacement insertion before removing the original. |
@@ -69,13 +69,16 @@ Follow the prerequisites. Skip blocked rows and continue independent work. **Wai
 | [T41](T41.md) | P2 | Wait | T33 T36 T40 | Dedupe exact IDs and verify rotation before removals. |
 | [T42](T42.md) | P2 | Wait | T15 T36 | Freeze refresh pairs and protect excluded positions. |
 | [T44](T44.md) | P2 | Wait | T14 T31 T34 T35 T37 T38 T41 T42 T43 | Test every write route, crash, conflict and deadline offline. |
-| [T48](T48.md) | P2 | External | T44 T46 | Validate each operation and the page swap on disposable targets. |
-| [T49](T49.md) | P2 | External | T48 | Measure edit ceilings and retest any lower limits. |
-| [T50](T50.md) | P2 | External | T47 T48 | Verify approved Gym creation, returned link, order and durations. |
+| [T48](T48.md) | P2 | Wait | T44 T46 | Validate each operation and the page swap on disposable targets. |
+| [T49](T49.md) | P2 | Wait | T48 | Measure edit ceilings and retest any lower limits. |
+| [T50](T50.md) | P2 | Wait | T47 T48 | Verify approved Gym creation, returned link, order and durations. |
 | [T39](T39.md) | P3 | Wait | T12 | Test tempo and overlap reports before final regression. |
 | [T51](T51.md) | P3 | Wait | T39 T49 T50 | Check supported subset, regression, coverage and Linux package. |
+| [T52](T52.md) | P3 | External | T51 | Run isolated live subchecks and decide readiness. |
 
 ## Gate decisions
+
+Through T51 these decisions apply to offline rehearsals only. Real authorization and evidence belong exclusively to the ordered subchecks of [T52](T52.md).
 
 - **Read-only checkpoint, P0.** With authorization, a registered app, clean Linux profile and Secret Service, validate catalog routes separately at T45. Early T46 needs the exact callback, PKCE, identity/status, same-account grant expansion, refresh across two fresh Go processes and distinct, stable item IDs for repeats on an existing playlist. Create no target. Finish T46 only with all five listed prerequisites. [Python helper success](../dev/README.md) clears no Go ticket or gate.
 - **First live edit.** [T44](T44.md) requires T01 through T43 except T39. It tests all write routes and pipe producers, including mixes, offline. Failure blocks **every** live mutation, including validation. [T48](T48.md#acceptance) also requires relevant T45/T46 passes and actual grants and rights at preview and dispatch. Repeat second-copy removal on an owned disposable target or separately prove creation first.
@@ -87,9 +90,9 @@ Follow the prerequisites. Skip blocked rows and continue independent work. **Wai
 
 - **Stage [T03](T03.md#handler-handoffs) internally.** All 56 command paths, parsing, lifecycle and fixture/validation wiring precede T05. Review help and parsing first, then wiring. Keep all acceptance checks and the existing dependency.
 - **Clarify routing before T10/T11 sign-off.** [Access rules](../CLI.md#account-and-access) distinguish public links from personal reads. [A07](../use-cases/A-search.feature) also expects equivalent typed IDs. Specify how a previously unseen playlist ID is classified. Add paired public link/ID and private ID fixtures, including missing grants and [no fallback on service errors](T10.md#acceptance).
-- **Keep the graph.** T44 already reaches T31 via T41/T42 → T36. The direct edge highlights its second-copy test and costs no time. The [index](README.md#delivery-and-coverage) and queue each cover all 51 tickets once with the same 87 direct dependencies, acyclic and in order. All 130 scenarios across 11 features have exactly one primary owner. 36 tickets own scenarios and 15 support them. All 56 command paths map once.
-- **Checker exception.** The documented [T51 check](T51.md#backlog-check) passed before this report (641 links). Its `*.md` scan now misreads `TRIAGE.md` as a ticket. Recommend excluding this report after loading the index. Until then, rerun from the root with this in-memory exclusion. These checks validate metadata only. [Go checks](../architecture_test.go) cover imports and the [scenarios](../use-cases/README.md) have no executable steps yet.
+- **Keep the graph.** T44 already reaches T31 via T41/T42 → T36. The direct edge highlights its second-copy test and costs no time. The [index](README.md#delivery-and-coverage) and queue each cover all 52 tickets once with the same 88 direct dependencies, acyclic and in order. All 130 scenarios across 11 features have exactly one primary owner. 36 tickets own scenarios and 16 support them. All 56 command paths map once.
+- **Backlog check.** Validate links, coverage and dependencies with the [T51 checker](T51.md#backlog-check). It checks this report separately from ticket definitions.
 
 ```sh
-sed -n '/^```python$/,/^```$/p' tickets/T51.md | sed '1d;$d;/^index = docs.pop/a docs.pop("TRIAGE.md", None)' | python3 -
+sed -n '/^```python$/,/^```$/p' tickets/T51.md | sed '1d;$d' | python3 -
 ```

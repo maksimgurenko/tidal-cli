@@ -52,19 +52,20 @@ Read top to bottom for one valid order. Start each ticket when its direct prereq
 | [T42 · Refresh eligible slots from frozen recommendations](T42.md) | T15 T36 | I06-I07 |
 | [T43 · Exercise the complete workout offline](T43.md) | T15 T19 T20 T33 | — |
 | [T44 · Prove write safety and the second-copy journey](T44.md) | T14 T31 T34 T35 T37 T38 T41 T42 T43 | — |
-| [T45 · Validate clean catalog access and recording evidence](T45.md) | T10 | — |
-| [T46 · Validate personal authorization and discovery sources](T46.md) | T14 T15 T19 T25 T45 | — |
-| [T47 · Measure real workout coverage](T47.md) | T43 T46 | — |
-| [T48 · Validate approved edits on disposable targets](T48.md) | T44 T46 | — |
-| [T49 · Measure the provisional edit ceilings](T49.md) | T48 | — |
-| [T50 · Verify the saved live workout](T50.md) | T47 T48 | — |
-| [T51 · Verify the integrated Linux release](T51.md) | T39 T49 T50 | — |
+| [T45 · Rehearse clean catalog access and recording evidence offline](T45.md) | T10 | — |
+| [T46 · Rehearse personal authorization and discovery sources offline](T46.md) | T14 T15 T19 T25 T45 | — |
+| [T47 · Rehearse workout coverage offline](T47.md) | T43 T46 | — |
+| [T48 · Rehearse approved edits on disposable targets offline](T48.md) | T44 T46 | — |
+| [T49 · Rehearse the provisional edit ceilings offline](T49.md) | T48 | — |
+| [T50 · Rehearse the saved workout offline](T50.md) | T47 T48 | — |
+| [T51 · Verify the integrated Linux candidate offline](T51.md) | T39 T49 T50 | — |
+| [T52 · Validate the candidate on real TIDAL and decide release readiness](T52.md) | T51 | — |
 
 ## Parallel work and handoffs
 
 - After T02, selection T16–17 and pure edits T21 and T23 can proceed alongside reads. T18 joins sources and the solver. T24 joins complete snapshots and planning. After T30 start T31 and T34, plus T32 and T38 with T10 and T35 with T16. These edits can land independently. T33 joins selection and creation.
 - T03 owns changes to `cmd/tidal/main.go` and `internal/cli/root.go`. Integrate registrations centrally from separate leaf files. T02 owns shared music types, T07 paging, T23 edit plan types and T24 proposal bytes. T25–30 evolve the same review protocol in order. Route migrations through T04's store owner and serialize `go.mod`/`go.sum` updates with T06. Coordinate transport changes through T27.
-- Rehearse Gym in [T43](T43.md) and second-copy removal in [T31](T31.md), then repeat both at [T44](T44.md). Start T45 after T10. Run the [early T46 checkpoint](T46.md#early-checkpoint) as soon as T11 and T45 land. Finish T46 with the remaining prerequisites. T47 and T48 can then validate independently after their respective offline checks. T49 and T50 can use independent disposable targets.
+- Rehearse Gym in [T43](T43.md) and second-copy removal in [T31](T31.md), then repeat both at [T44](T44.md). Start T45 after T10. Run the [early T46 checkpoint](T46.md#early-checkpoint) as soon as T11 and T45 land. Finish T46 with the remaining prerequisites. T47 and T48 can then validate independently after their respective offline checks. Use synthetic targets through T51.
 - If a check names a later handler, use injected fixtures now and run that check in the named ticket once both sides land. It never holds the earlier ticket open. For example T31 runs the T26–27 removal smoke checks, each edit adapter exercises T28 as it lands and T32 runs T29’s addition recovery check.
 
 ## Applies to every ticket
@@ -75,9 +76,9 @@ Run focused unit and light tests, gofmt, vet and import checks per change. Repea
 
 ## Validation and release
 
-- Use fixtures until the [authorized gates](../Architecture.md#validation-gates). T20 and T44–50 finish by recording **pass** or **blocked** per check, with evidence or the missing prerequisite. A blocked result completes scheduling only. Skip dependent live work and record why. Continue independent checks. Only current passing evidence permits use or a claim.
-- Gate owners update the build defaults in [T03](T03.md) for the operations and sizes they prove. T45–46 cover access and individual read paths. T20 governs the selector. T47 and T50 govern workout claims. A proven gap can still be reported. A failed T44 blocks **all** live mutations including validation. T48 proves individual writes, T49 the supported ceilings. T51 checks the supported subset and keeps unproved paths disabled.
-- Outside fixtures only the validation build may exercise an unproved operation or provisional size, solely for its authorized check with passed prerequisites. Use real credentials and normal safeguards there. Require exact preview and explicit approval for each mutation including setup, intervening edits, restoration and cleanup. Never relax deadlines, retry a send or bypass a failed safety check.
+- Through T51 use synthetic data only, including subprocess checks. Inject loopback Go httptest servers on ephemeral ports, fake secrets and clocks, temporary profiles and fail-closed clients including redirects. No live access, browser, system keyring or real account data.
+- T20 and T44 establish offline correctness and safety. T45–50 rehearse [T52](T52.md) and prepare evidence. Record pass, blocked or fail per check. Continue independent work. T51 packages an offline candidate. No rehearsal enables live features.
+- Only T52 runs live checks and signs off the proven subset under the [validation gates](../Architecture.md#validation-gates). A failed T44 prohibits every live mutation including validation. Require explicit approval by Max of each exact full proposal ID including setup and cleanup. Never replay a send.
 
 From the project root run the [backlog check](T51.md#backlog-check) without building Go or contacting TIDAL.
 

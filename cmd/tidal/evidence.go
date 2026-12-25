@@ -25,8 +25,12 @@ func writeEvidence(ctx context.Context, rt *runtime, p *store.Profile, grants ..
 	if err != nil {
 		return library.Evidence{}, session.Identity{}, err
 	}
+	return freshEvidence(rt, client, me), me, nil
+}
+
+func freshEvidence(rt *runtime, client *http.Client, me session.Identity) library.Evidence {
 	fresh := *client
 	fresh.Transport = uncachedReads{client.Transport}
 	reader := tidal.Reader{Client: &fresh, Country: me.Country, BaseURL: rt.BaseURL, Now: rt.Now}
-	return library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}, me, nil
+	return library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}
 }

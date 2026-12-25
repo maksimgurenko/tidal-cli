@@ -3,11 +3,16 @@ package review
 import (
 	"context"
 	"time"
+
+	"tidal-cli/internal/music"
 )
 
 // Progress is journal data, never part of the digested Payload. Record the
 // affected numbers as Unverified in the same commit as the in-flight marker.
 type Progress struct {
+	VerifiedRevision                      string
+	ApprovedAt                            time.Time
+	Bindings                              map[int]music.ItemID
 	Verified, Failed, Pending, Unverified []int
 	Differences                           []Difference
 	Created                               *Creation

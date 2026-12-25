@@ -11,7 +11,10 @@ import (
 
 // Evidence is read-only. Two matching reads cannot detect an edit reversed
 // between them or prevent another edit after the second read.
-type Evidence struct{ Personal Personal }
+type Evidence struct {
+	Personal Personal
+	Catalog  func(context.Context) (Reader, error)
+}
 
 // Disagreement exposes typed values to review without logging remote data.
 // Review decides whether this blocks preview, closes a stale approval or
@@ -185,4 +188,34 @@ func compareDirectory(a, b []Resource) error {
 // Named resolves an edit target only after matching complete directories.
 func (e Evidence) Named(ctx context.Context, name string) ([]Resource, error) {
 	return matching(ctx, e.Personal, func(p Personal) ([]Resource, error) { return p.Named(ctx, name) }, compareDirectory)
+}
+
+// Eligibility resolves only the reviewed track under the current account
+// country. Never substitute an alternative during approval.
+func (e Evidence) Eligibility(ctx context.Context, key music.ResourceKey) (music.Track, error) {
+	if key.Type != music.Tracks {
+		return music.Track{}, ErrIdentity
+	}
+	if e.Catalog == nil {
+		return music.Track{}, ErrAccess
+	}
+	reader, err := e.Catalog(ctx)
+	if err != nil {
+		return music.Track{}, err
+	}
+	return matching(ctx, Personal{Reader: reader, AccountID: e.Personal.AccountID}, func(p Personal) (music.Track, error) {
+		r, err := Resolve(ctx, PlaylistReaders{App: p.Reader}, key, PlaylistByID)
+		if err != nil {
+			return music.Track{}, err
+		}
+		return *r.Track, nil
+	}, func(a, b music.Track) error {
+		if a.Region != b.Region {
+			return &Disagreement{"country", a.Region, b.Region}
+		}
+		if a.Availability != b.Availability {
+			return &Disagreement{"availability", a.Availability, b.Availability}
+		}
+		return nil
+	})
 }

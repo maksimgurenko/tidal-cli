@@ -101,7 +101,7 @@ func (s *Personal) check(ctx context.Context, t *oauth2.Token, id string, prior 
 		grants = strings.Fields(raw)
 	}
 	if !slices.Contains(grants, "user.read") {
-		return Identity{}, ErrAccess
+		return Identity{}, &changedAccess{ErrAccess, "grants", prior, grants}
 	}
 	grants, err := union(grants)
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *Personal) check(ctx context.Context, t *oauth2.Token, id string, prior 
 		return Identity{}, ErrPersonal
 	}
 	if id != "" && data.ID != id {
-		return Identity{}, ErrIdentity
+		return Identity{}, &changedAccess{ErrIdentity, "accountId", id, data.ID}
 	}
 	return Identity{music.AccountID(data.ID), data.Attributes.Username, data.Attributes.Country, grants}, nil
 }
@@ -238,7 +238,7 @@ func (tr *personalTransport) refresh(ctx context.Context) error {
 		return err
 	}
 	if tr.me.Country != "" && tr.me.Country != me.Country {
-		return ErrIdentity
+		return &changedAccess{ErrIdentity, "country", tr.me.Country, me.Country}
 	}
 	seconds, err := strconv.ParseUint(fmt.Sprint(t.Extra("expires_in")), 10, 32)
 	if err != nil || seconds == 0 || !s.Now().Before(now.Add(time.Duration(seconds)*time.Second)) {
@@ -270,4 +270,27 @@ func (tr *personalTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 	req := r.Clone(r.Context())
 	req.Header.Set("Authorization", "Bearer "+tr.token)
 	return tr.s.HTTP.Transport.RoundTrip(req)
+}
+
+// changedAccess reports affirmative evidence only. A failed token exchange
+// or an unexplained HTTP denial cannot establish a change.
+type changedAccess struct {
+	cause              error
+	field              string
+	expected, observed any
+}
+
+func (e *changedAccess) Error() string                  { return e.cause.Error() }
+func (e *changedAccess) Unwrap() error                  { return e.cause }
+func (e *changedAccess) Difference() (string, any, any) { return e.field, e.expected, e.observed }
+
+func (s *Personal) LocalGrant(clientID string, id music.AccountID) error {
+	v, err := s.Ring.Get(UserService(clientID), string(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrSignIn
+	}
+	if err != nil || v == "" {
+		return ErrKeyring
+	}
+	return nil
 }

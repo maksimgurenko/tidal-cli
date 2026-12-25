@@ -27,6 +27,11 @@ type insertFixture struct {
 
 func newInsertFixture(t *testing.T) *insertFixture {
 	t.Helper()
+	return newInsertFixtureWithSources(t, nil)
+}
+
+func newInsertFixtureWithSources(t *testing.T, source func(http.ResponseWriter, *http.Request) bool) *insertFixture {
+	t.Helper()
 	f := &insertFixture{visibility: "UNLISTED"}
 	rt := personalFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -35,6 +40,9 @@ func newInsertFixture(t *testing.T) *insertFixture {
 		if r.Method == "GET" {
 			if r.Header.Get("Cache-Control") != "no-cache, no-store" {
 				t.Error("cached read")
+			}
+			if source != nil && source(w, r) {
+				return
 			}
 			if strings.HasPrefix(path, "/v2/tracks/") {
 				if r.Header.Get("Authorization") != "Bearer "+fakeAppToken || r.URL.Query().Get("countryCode") != "MX" || !slices.Contains(r.URL.Query()["include"], "usageRules") {

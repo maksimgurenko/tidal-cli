@@ -75,6 +75,7 @@ func (o Operation) valid() bool {
 	case OpSave, OpUnsave:
 		switch o.Ref.Type {
 		case music.Tracks, music.Artists, music.Albums, music.Playlists:
+			allowed.Label = o.Label
 			allowed.Ref = o.Ref
 		default:
 			return false

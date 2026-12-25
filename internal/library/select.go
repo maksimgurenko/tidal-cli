@@ -107,3 +107,10 @@ func sourceTracks(ctx context.Context, readers PlaylistReaders, user Personal, k
 	}
 	return result.Rows, err
 }
+
+// RuleStore persists only validated selection instructions in their argument
+// order. The caller holds the profile lock across lookup, selection and save.
+type RuleStore interface {
+	LoadRules(ctx context.Context, account, name string) ([]string, error)
+	SaveRules(ctx context.Context, account, name string, args []string) error
+}

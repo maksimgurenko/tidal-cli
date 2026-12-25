@@ -161,6 +161,7 @@ var migrations = []string{
 		grants TEXT NOT NULL CHECK(grants <> '')
 	) STRICT`,
 	proposalSchema,
+	rulesMigration,
 }
 
 func (p *Profile) migrate(ctx context.Context, steps []string) error {

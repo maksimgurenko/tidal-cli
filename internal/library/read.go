@@ -30,6 +30,7 @@ type Query struct {
 }
 
 type Resource struct {
+	MixType, MixID                                     string
 	Key                                                music.ResourceKey
 	Suggestion                                         string
 	Position                                           int

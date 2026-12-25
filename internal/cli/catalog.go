@@ -14,7 +14,11 @@ func (i Input) PageOptions() library.Options {
 
 func ResourceRow(r library.Resource) Row {
 	if r.Track != nil {
-		return TrackRow(*r.Track)
+		row := TrackRow(*r.Track)
+		if r.MixID != "" {
+			row["mixId"] = r.MixID
+		}
+		return row
 	}
 	row := Row{"type": strings.TrimSuffix(r.Key.Type, "s"), "id": known(r.Key.ID), "link": known(r.Link)}
 	switch r.Key.Type {
@@ -53,7 +57,10 @@ func PageResult(kind string, result library.Result) Result {
 		out.Issues = append(out.Issues, Issue{Input: issue.Input, Reason: issue.Reason})
 	}
 	render := ResourceRow
-	if kind == "suggestion" {
+	switch kind {
+	case "mix":
+		render = mixRow
+	case "suggestion":
 		render = suggestionRow
 	}
 	for _, r := range result.Rows {

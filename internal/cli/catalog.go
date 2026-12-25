@@ -55,6 +55,8 @@ func PageResult(kind string, result library.Result) Result {
 	render := ResourceRow
 	if kind == "suggestion" {
 		render = suggestionRow
+	} else if kind == "entry" {
+		render = entryRow
 	}
 	for _, r := range result.Rows {
 		out.Data = append(out.Data, render(r))

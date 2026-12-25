@@ -236,6 +236,8 @@ auth logout
 | Favorites, saved lists and membership | Add `collection.read`, plus `collection.write` for changes. Owned plus saved and name matching require both read grants. |
 | Personal mixes | Add `recommendations.read`. |
 
+Playlist links always use the app. For an unfamiliar playlist ID, the CLI requests its metadata with the app first. Only an explicit playlist restriction can trigger a personal lookup with `user.read` and `playlists.read`. The restriction signal still needs live validation. A missing resource, generic denial or service failure stops the lookup. Known personal contexts such as owned lists and edit snapshots use personal access directly. Each traversal keeps the same credentials across pages.
+
 Combined actions need the union. For example, the three-source workout through creation needs `tidal auth login --access collection.read,playlists.read,playlists.write`. Initial `login` requests identity plus the listed grants. Request both read and write for edits. Later login requests the union with existing grants. Check the returned account and effective grants before replacing the local session. Cancellation, missing grants or a different account leave the stored session and proposals untouched. Log out before switching accounts. Successful same-account login retains proposals and deadlines. Always recheck actual access at use.
 
 `status` shows account ID, display name, country and effective grants or signed-out status. Renew expired access when possible, otherwise show the required sign-in command. Credentials never appear in results or diagnostics.
@@ -557,7 +559,7 @@ Default text is for reading. Missing values appear as `unknown`. Durations displ
 | Tracks | `title,version,artists,artistIds,album,albumId,releaseDate,duration,bpm,key,scale,explicit,popularity,isrc,quality,moods,region,availability,alternatives` |
 | Artists / albums | Artist `name`. Album `title,artists,artistIds,edition,releaseDate`. |
 | Playlists | `name,description,owner,ownerId,playlistType,visibility,trackCount,entryCount,duration` |
-| Entries and playlist hits | Resource and track fields where applicable, plus `position,entryId,playlistId`. `id` identifies the media. |
+| Entries and playlist hits | Resource and track fields where applicable, plus `position,entryId,playlistId,accessLimitation`. `id` identifies the media. |
 | Context | `input,resolved,reason` for batch lookups, `saved` for membership checks, `seeds` for related results, `stationId` for radio, `mixId` for mix tracks and `sources` for selections. |
 
 `duration` is seconds. BPM, popularity, counts and positions are numbers. `explicit`, `saved` and `resolved` are booleans when known. `artists` is an array of names paired by order with `artistIds`. Tags, seeds, source references and alternative IDs are arrays. `availability` is `available`, `unavailable` or null. Dates use year-month-day when fully known.

@@ -18,7 +18,7 @@ Every row in a result has the indicated kind. Use singular resource kinds `track
 | select | `track` | `sources` array of source strings, plus top-level report below | Yes |
 | suggest | `suggestion` | `text,ref` with null ref for a completion | No |
 | mix list | `mix` | `id,mixType,name` with mixType daily, discovery or new-release | No |
-| playlist entries, playlist find | `entry` | `playlistId,entryId,position` plus original media fields | No |
+| playlist entries, playlist find | `entry` | `playlistId,entryId,position,accessLimitation` plus original media fields | No |
 | collection check | `membership` | `input,type,id,saved` | No |
 | auth status, auth logout | `session` | `signedIn,accountId,name,region,grants` after the action. Signed out uses false, null identity fields and an empty grant array | No |
 | Playlist and collection edits, proposal commands | `proposal` | See below | No |

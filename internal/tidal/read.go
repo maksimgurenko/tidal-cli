@@ -2,8 +2,10 @@ package tidal
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -129,7 +131,12 @@ func (r Reader) ReadPage(ctx context.Context, q library.Query, link string) (lib
 			p.Next, p.NextError = r.next(q, req.URL, p)
 		}
 		return p, err
-	case 401, 403:
+	case 403:
+		if link == "" && strings.HasPrefix(q.Path, "/v2/playlists/") && strings.Count(q.Path, "/") == 3 && restrictedPlaylist(res.Body) {
+			return empty, library.ErrPlaylistRestricted
+		}
+		return empty, library.ErrAccess
+	case 401:
 		return empty, library.ErrAccess
 	case 404:
 		return empty, library.ErrNotFound
@@ -179,3 +186,14 @@ type requestError struct{ cause error }
 
 func (e requestError) Error() string { return "Page request failed." }
 func (e requestError) Unwrap() error { return e.cause }
+
+// The schema documents generic 403s only. This specific code is a synthetic
+// contract pending T52 validation. Never classify by human-readable detail.
+func restrictedPlaylist(body io.Reader) bool {
+	var doc struct {
+		Errors []struct{ Status, Code string }
+	}
+	b, err := io.ReadAll(io.LimitReader(body, 8193))
+	return err == nil && len(b) <= 8192 && json.Unmarshal(b, &doc) == nil && len(doc.Errors) == 1 &&
+		doc.Errors[0].Status == "403" && doc.Errors[0].Code == "PLAYLIST_RESTRICTED"
+}

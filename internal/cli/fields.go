@@ -48,7 +48,7 @@ func (i Input) selectable() []string {
 		}
 		return append(common, "input", "resolved", "reason")
 	case "playlist entries", "playlist find":
-		return strings.Fields(track + " position entryId playlistId")
+		return strings.Fields(track + " position entryId playlistId accessLimitation")
 	case "playlist list":
 		return strings.Fields(resourceFields("playlist"))
 	case "artist releases":

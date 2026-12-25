@@ -167,11 +167,11 @@ func rateLimit(header string, now time.Time) error {
 	if err != nil {
 		when, e := http.ParseTime(header)
 		if e != nil {
-			return errors.New("Rate limited. No delay supplied. Wait before a manual retry.")
+			return RateLimitError("Rate limited. No delay supplied. Wait before a manual retry.")
 		}
 		seconds = uint64(max(0, math.Ceil(when.Sub(now).Seconds())))
 	}
-	return fmt.Errorf("Rate limited. Wait at least %d seconds before a manual retry.", seconds)
+	return RateLimitError(fmt.Sprintf("Rate limited. Wait at least %d seconds before a manual retry.", seconds))
 }
 
 // Preserve typed credential failures for command wiring without exposing URLs.

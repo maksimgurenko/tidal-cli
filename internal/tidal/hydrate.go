@@ -102,11 +102,20 @@ func decodePage(body io.Reader, q library.Query, first bool, country string, now
 			return p, library.ErrPage
 		}
 		parent := rows[0]
+		if (q.Path == "/v2/searchResults" || q.Path == "/v2/searchSuggestions") && parent.Type != strings.TrimPrefix(q.Path, "/v2/") {
+			return p, library.ErrPage
+		}
 		p.ParentID = parent.ID
 		for _, s := range parent.Attributes.Suggestions {
+			if q.Relationship != "directHits" || s.Query == "" {
+				return p, library.ErrPage
+			}
 			p.Rows = append(p.Rows, library.Resource{Suggestion: s.Query})
 		}
-		rel := parent.Relationships[q.Relationship]
+		rel, ok := parent.Relationships[q.Relationship]
+		if !ok && q.Relationship == "directHits" && parent.Attributes.Suggestions != nil {
+			return p, nil
+		}
 		rows, err = rel.objects()
 		if err != nil {
 			return p, err
@@ -114,6 +123,10 @@ func decodePage(body io.Reader, q library.Query, first bool, country string, now
 		p.Next = rel.Links.Next
 	}
 	for _, row := range rows {
+		if q.Path == "/v2/searchResults" && row.Type != q.Relationship ||
+			q.Params.Has("filter[isrc]") && row.Type != music.Tracks {
+			return p, library.ErrPage
+		}
 		p.Rows = append(p.Rows, index.hydrate(row, country, now))
 	}
 	return p, nil

@@ -95,16 +95,21 @@ func known[T ~string](value T) any {
 	return string(value)
 }
 
-// TrackRow maps only public fields. Preserve optional arrays, exact decimals,
-// and the one-to-one alignment between artist names and identifiers.
-func TrackRow(t music.Track) Row {
+func artistFields(credits []music.ArtistCredit) ([]any, []any) {
 	var artists, ids []any
-	if t.Artists != nil {
-		artists, ids = make([]any, len(t.Artists)), make([]any, len(t.Artists))
-		for i, a := range t.Artists {
+	if credits != nil {
+		artists, ids = make([]any, len(credits)), make([]any, len(credits))
+		for i, a := range credits {
 			artists[i], ids[i] = known(a.Name), known(a.ID)
 		}
 	}
+	return artists, ids
+}
+
+// TrackRow maps only public fields. Preserve optional arrays, exact decimals,
+// and the one-to-one alignment between artist names and identifiers.
+func TrackRow(t music.Track) Row {
+	artists, ids := artistFields(t.Artists)
 	var seconds, availability any
 	if t.Duration != nil {
 		seconds = t.Duration.Seconds()

@@ -13,11 +13,12 @@ import (
 func init() { register("playlist entries", playlistEntries) }
 
 // The caller keeps the profile locked for the lifetime of both readers.
-func playlistReaders(rt *runtime, p *store.Profile, app library.Reader) library.PlaylistReaders {
+func playlistReaders(rt *runtime, p *store.Profile, app library.Reader, extraGrants ...string) library.PlaylistReaders {
 	var user library.Reader
 	return library.PlaylistReaders{App: app, Personal: func(ctx context.Context) (library.Reader, error) {
 		if user == nil {
-			reader, err := personalLibrary(ctx, rt, p, "user.read", "playlists.read")
+			grants := append([]string{"user.read", "playlists.read"}, extraGrants...)
+			reader, err := personalLibrary(ctx, rt, p, grants...)
 			if err != nil {
 				return nil, err
 			}

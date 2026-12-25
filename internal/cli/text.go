@@ -120,7 +120,11 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	if values.Report != nil {
+	if values.Report != nil && path == "select" {
+		if err := writeSelectionText(&b, values.Report); err != nil {
+			return nil, err
+		}
+	} else if values.Report != nil {
 		fmt.Fprintf(&b, "Untrusted report: %s\n", cell("", values.Report))
 	}
 	if r.Page != nil && r.Page.Next != nil {

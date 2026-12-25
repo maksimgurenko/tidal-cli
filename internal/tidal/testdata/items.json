@@ -1,0 +1,24 @@
+{
+  "data": [
+    {"type":"tracks","id":"A","meta":{"itemId":"e1"}},
+    {"type":"videos","id":"A","meta":{"itemId":"e2"}},
+    {"type":"tracks","id":"A","meta":{"itemId":"e3"}},
+    {"type":"future","id":"B"},
+    {"type":"tracks","id":"C"}
+  ],
+  "included":[
+    {"type":"tracks","id":"C","attributes":{"availability":["STREAM"]}},
+    {"type":"usageRules","id":"A","attributes":{"countryCode":"MX","subscription":["STREAM"]}},
+    {"type":"tracks","id":"A","attributes":{
+      "title":"Run","bpm":138.01,"duration":"PT3M1.25S","explicit":false,"popularity":0,
+      "keyScale":"FUTURE","mediaTags":[],"toneTags":["Upbeat"]
+    },"relationships":{
+      "artists":{"data":[{"type":"artists","id":"A"}]},
+      "albums":{"data":[{"type":"albums","id":"A"}]},
+      "usageRules":{"data":{"type":"usageRules","id":"A"}}
+    }},
+    {"type":"albums","id":"A","attributes":{"title":"Day","releaseDate":"2020-01-01"}},
+    {"type":"artists","id":"A","attributes":{"name":"Ida"}},
+    {"type":"videos","id":"A","attributes":{"title":"Clip"}}
+  ]
+}

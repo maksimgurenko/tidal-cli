@@ -2,7 +2,6 @@ package edit
 
 import (
 	"fmt"
-	"slices"
 
 	"tidal-cli/internal/music"
 )
@@ -12,18 +11,6 @@ type Remove struct {
 	PlaylistID music.PlaylistID
 	Positions  []int
 	Entry      music.ItemID
-}
-
-type PlanResult struct {
-	Before   music.Snapshot
-	Selected []music.Occurrence
-	Skips    []Skip
-	After    music.Snapshot
-}
-
-type Skip struct {
-	Entry  music.Occurrence
-	Reason string
 }
 
 // Plan requires the complete unfiltered target. Selected entries retain their
@@ -49,37 +36,31 @@ func Plan(intent Remove, snapshots []music.Snapshot) (PlanResult, error) {
 		selected[pos-1] = true
 	}
 
-	// Verification needs the identities of survivors as well as removals.
-	seen := make(map[music.ItemID]bool, len(before.Entries))
-	for i, e := range before.Entries {
-		if e.PlaylistID != before.ID || e.Position != i+1 {
-			return PlanResult{}, fmt.Errorf("wrong playlist or position at entry %d", i+1)
-		}
-		if e.ItemID == "" || e.Resource.Type == "" || e.Resource.ID == "" {
-			return PlanResult{}, fmt.Errorf("missing identity at position %d", e.Position)
-		}
-		if seen[e.ItemID] {
-			return PlanResult{}, fmt.Errorf("ambiguous entry ID %q", e.ItemID)
-		}
-		seen[e.ItemID] = true
-		if e.ItemID == intent.Entry {
-			selected[i] = true
-		}
+	positions, err := indexEntries(before)
+	if err != nil {
+		return PlanResult{}, err
 	}
-	if intent.Entry != "" && !seen[intent.Entry] {
-		return PlanResult{}, fmt.Errorf("entry ID %q absent from playlist %q", intent.Entry, before.ID)
+	if intent.Entry != "" {
+		pos := positions[intent.Entry]
+		if pos == 0 {
+			return PlanResult{}, fmt.Errorf("entry ID %q absent from playlist %q", intent.Entry, before.ID)
+		}
+		selected[pos-1] = true
 	}
-
-	result := PlanResult{Before: before, After: before}
-	result.Before.Entries = slices.Clone(before.Entries)
-	result.After.Entries = make([]music.Occurrence, 0, len(before.Entries))
+	d := Draft{Target: Playlist, Before: before}
+	var removed []music.Occurrence
 	for i, e := range before.Entries {
 		if selected[i] {
-			result.Selected = append(result.Selected, e)
-			continue
+			removed = append(removed, e)
+			d.Operations = append(d.Operations, Operation{Op: OpRemove, EntryID: e.ItemID, Ref: e.Resource})
+		} else {
+			d.Final = append(d.Final, Slot{EntryID: e.ItemID})
 		}
-		e.Position = len(result.After.Entries) + 1
-		result.After.Entries = append(result.After.Entries, e)
 	}
+	result, err := Compile(d)
+	if err != nil {
+		return PlanResult{}, err
+	}
+	result.Selected = removed
 	return result, nil
 }

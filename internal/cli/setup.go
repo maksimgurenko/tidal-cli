@@ -64,6 +64,19 @@ func ReadAppSecret(ctx context.Context, in Input) (value string, err error) {
 	if err := writeAndFlush(in.Streams.Err, []byte("Client secret (hidden)\n")); err != nil {
 		return "", err
 	}
+	line, err := terminalLine(ctx, fd)
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(line) == "" {
+		return "", Fail(3, "SECRET", "Enter the client secret at the hidden prompt.")
+	}
+	return line, nil
+}
+
+// Require a complete line, including the newline. EOF (even after a
+// partial phrase) and oversized input cannot grant approval.
+func terminalLine(ctx context.Context, fd int) (string, error) {
 	poll := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
 	for ctx.Err() == nil {
 		n, err := unix.Poll(poll, 100)
@@ -78,8 +91,11 @@ func ReadAppSecret(ctx context.Context, in Input) (value string, err error) {
 		}
 		var buf [4096]byte
 		n, err = unix.Read(fd, buf[:])
-		if err != nil || n == 0 || n == len(buf) || buf[n-1] != '\n' || strings.TrimSpace(string(buf[:n])) == "" {
-			return "", Fail(3, "SECRET", "Enter the client secret at the hidden prompt.")
+		if err != nil {
+			return "", err
+		}
+		if n == 0 || n == len(buf) || buf[n-1] != '\n' {
+			return "", nil
 		}
 		return string(buf[:n-1]), nil
 	}

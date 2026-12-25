@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 
@@ -158,4 +160,27 @@ func (i Input) Preview(r Result, read func() error) error {
 		return err
 	}
 	return read()
+}
+
+// Decide offers one exact decision only after successful text delivery.
+func (i Input) Decide(ctx context.Context, p review.Proposal) (string, error) {
+	var decision string
+	var read func() error
+	if RequireInteractive(i) == nil && p.State == "pending" {
+		read = func() error {
+			line, err := terminalLine(ctx, int(i.Streams.In.(*os.File).Fd()))
+			if err != nil {
+				return err
+			}
+			switch line {
+			case "approve " + p.ID:
+				decision = "approve"
+			case "reject":
+				decision = "reject"
+			}
+			return ctx.Err()
+		}
+	}
+	err := i.Preview(PreviewResult(p), read)
+	return decision, err
 }

@@ -22,9 +22,17 @@ func applyProposal(ctx context.Context, rt *runtime, in cli.Input, id string, ac
 		return sessionError(err)
 	}
 	p, err := action(ctx, approval(rt, db), id)
-	err = errors.Join(err, db.Close())
+	closeErr := db.Close()
+	err = errors.Join(err, closeErr)
 	if !p.Progress.Attempted() {
-		return approvalError(p, err)
+		if err == nil {
+			return cli.Fail(1, "INCOMPLETE", "No verified application report. Inspect the proposal.")
+		}
+		cause := approvalError(p, err)
+		if remove, _ := p.Delivery(false); remove && closeErr == nil {
+			return &cli.AfterDiagnostic{Cause: cause, Delivered: func() error { return recordDelivery(context.WithoutCancel(ctx), p, false) }}
+		}
+		return cause
 	}
 	if deliveryErr := in.Deliver(cli.ApplicationResult(p)); deliveryErr != nil {
 		return deliveryErr

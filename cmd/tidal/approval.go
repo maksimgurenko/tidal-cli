@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"tidal-cli/internal/cli"
@@ -10,6 +11,14 @@ import (
 	"tidal-cli/internal/store"
 	"tidal-cli/internal/tidal"
 )
+
+func init() {
+	register("proposal approve", approve)
+}
+
+func approve(ctx context.Context, rt *runtime, in cli.Input) error {
+	return applyProposal(ctx, rt, in, in.Args[0], review.Approve)
+}
 
 func approval(rt *runtime, p *store.Profile) review.Approval {
 	return review.Approval{Store: p, Now: rt.Now, Policy: reviewPolicy(rt.Gates),
@@ -21,18 +30,7 @@ func approval(rt *runtime, p *store.Profile) review.Approval {
 			if err != nil {
 				return review.Observation{}, err
 			}
-			e := freshEvidence(rt, client, me)
-			e.Catalog = func(ctx context.Context) (library.Reader, error) {
-				app, country, err := catalog(ctx, rt, p)
-				if err != nil {
-					return nil, err
-				}
-				if country != me.Country {
-					return nil, review.ErrEvidence
-				}
-				app.Transport = uncachedReads{app.Transport}
-				return tidal.Reader{Client: app, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}, nil
-			}
+			e := freshEvidence(rt, p, client, me)
 			return review.Observation{AccountID: me.AccountID, Country: me.Country, Grants: me.Grants, Evidence: e, Writer: tidal.NewWriter(rt.BaseURL, sign)}, nil
 		}}
 }
@@ -47,7 +45,13 @@ func approvalError(p review.Proposal, err error) error {
 		}
 	}
 	if errors.Is(err, review.ErrStale) {
-		return cli.Fail(5, "CONFLICT", "Reviewed state or rights changed. Preview again.")
+		message := "Reviewed state or rights changed."
+		if p.Progress != nil && len(p.Progress.Differences) > 0 {
+			if data, e := json.Marshal(p.Progress.Differences); e == nil {
+				message += " Differences " + string(data) + "."
+			}
+		}
+		return cli.Fail(5, "STALE", message+" No writes. Preview again.")
 	}
 	if errors.Is(err, library.ErrIdentity) || errors.Is(err, library.ErrNotFound) {
 		return cli.Fail(1, "INCOMPLETE", "Unable to confirm the reviewed state. Preview again.")

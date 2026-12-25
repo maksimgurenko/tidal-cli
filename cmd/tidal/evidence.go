@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"tidal-cli/internal/library"
+	"tidal-cli/internal/review"
 	"tidal-cli/internal/session"
 	"tidal-cli/internal/store"
 	"tidal-cli/internal/tidal"
@@ -25,12 +26,24 @@ func writeEvidence(ctx context.Context, rt *runtime, p *store.Profile, grants ..
 	if err != nil {
 		return library.Evidence{}, session.Identity{}, err
 	}
-	return freshEvidence(rt, client, me), me, nil
+	return freshEvidence(rt, p, client, me), me, nil
 }
 
-func freshEvidence(rt *runtime, client *http.Client, me session.Identity) library.Evidence {
+func freshEvidence(rt *runtime, p *store.Profile, client *http.Client, me session.Identity) library.Evidence {
 	fresh := *client
 	fresh.Transport = uncachedReads{client.Transport}
 	reader := tidal.Reader{Client: &fresh, Country: me.Country, BaseURL: rt.BaseURL, Now: rt.Now}
-	return library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}
+	e := library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}
+	e.Catalog = func(ctx context.Context) (library.Reader, error) {
+		app, country, err := catalog(ctx, rt, p)
+		if err != nil {
+			return nil, err
+		}
+		if country != me.Country {
+			return nil, review.ErrEvidence
+		}
+		app.Transport = uncachedReads{app.Transport}
+		return tidal.Reader{Client: app, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}, nil
+	}
+	return e
 }

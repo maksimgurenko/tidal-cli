@@ -50,6 +50,16 @@ func (f *Failure) Error() string {
 // Fail takes presentation-safe messages only. Never forward raw service errors.
 func Fail(exit int, code, message string) error { return &Failure{exit, code, message} }
 
+// AfterDiagnostic defers cleanup of a resultless failure until stderr
+// has been flushed. Output failure leaves the original evidence intact.
+type AfterDiagnostic struct {
+	Cause     error
+	Delivered func() error
+}
+
+func (e *AfterDiagnostic) Error() string { return e.Cause.Error() }
+func (e *AfterDiagnostic) Unwrap() error { return e.Cause }
+
 func Status(stderr io.Writer, err error) int {
 	if err == nil {
 		return 0
@@ -61,7 +71,12 @@ func Status(stderr io.Writer, err error) int {
 			f = &Failure{130, "INTERRUPTED", "Command interrupted."}
 		}
 	}
-	_ = writeAndFlush(stderr, []byte(f.Error()+"\n"))
+	var delivery *AfterDiagnostic
+	if writeAndFlush(stderr, []byte(f.Error()+"\n")) == nil && errors.As(err, &delivery) {
+		if cleanup := delivery.Delivered(); cleanup != nil {
+			Status(stderr, cleanup)
+		}
+	}
 	return f.Exit
 }
 

@@ -60,6 +60,11 @@ func run(ctx context.Context, rt *runtime, s cli.Streams, args []string) int {
 }
 
 func process(rt *runtime, args []string) int {
+	// Let output delivery see EPIPE so a broken pipe cannot replace
+	// a known or uncertain application outcome with a signal exit.
+	pipe := make(chan os.Signal, 1)
+	signal.Notify(pipe, syscall.SIGPIPE)
+	defer signal.Stop(pipe)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return run(ctx, rt, cli.Streams{In: os.Stdin, Out: os.Stdout, Err: os.Stderr}, args)

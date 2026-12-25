@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"tidal-cli/internal/cli"
+	"tidal-cli/internal/store"
 )
 
 func directoryFixture(t *testing.T, broken string) http.HandlerFunc {
@@ -213,5 +214,43 @@ func TestF07PartialScan(t *testing.T) {
 	_, diag := directoryRun(t, rt, 6, "playlist", "find", "101", "--json")
 	if !strings.Contains(diag, "7 seconds") {
 		t.Fatal(diag)
+	}
+}
+
+type profileProbe struct {
+	t     *testing.T
+	wrote bool
+}
+
+func (w *profileProbe) Write(b []byte) (int, error) {
+	p, err := store.Open(w.t.Context())
+	if err != nil {
+		w.t.Errorf("profile unavailable during output: %v", err)
+		return 0, err
+	}
+	w.wrote = true
+	return len(b), p.Close()
+}
+
+func TestK08K16UnlockBeforePersonalOutput(t *testing.T) {
+	for _, command := range []string{"playlist list", "playlist find 101", "playlist entries", "collection list track", "collection check track:101", "mix list", "mix tracks d2"} {
+		t.Run(command, func(t *testing.T) {
+			var rt *runtime
+			if strings.HasPrefix(command, "mix ") {
+				rt = mixFixture(t, false)
+			} else {
+				rt = personalFixture(t, directoryFixture(t, ""), "collection.read", "playlists.read")
+			}
+			out := &profileProbe{t: t}
+			var diag bytes.Buffer
+			args := strings.Fields(command)
+			if args[1] == "entries" {
+				args = append(args, "name:Morning Gym")
+			}
+			args = append(args, "--json")
+			if got := run(t.Context(), rt, cli.Streams{Out: out, Err: &diag}, args); got != 0 || !out.wrote {
+				t.Fatalf("exit %d %s", got, diag.String())
+			}
+		})
 	}
 }

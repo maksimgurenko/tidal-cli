@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 
 	"tidal-cli/internal/cli"
 	"tidal-cli/internal/library"
@@ -32,29 +33,28 @@ func playlistEntries(ctx context.Context, rt *runtime, in cli.Input) error {
 	if err != nil {
 		return sessionError(err)
 	}
-	rt.OnClose(p)
 	client, country, err := catalog(ctx, rt, p)
 	if err != nil {
-		return err
+		return errors.Join(err, p.Close())
 	}
 	app := tidal.Reader{Client: client, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}
 	var list library.Playlist
 	if ref.Name != "" {
 		user, err := personalLibrary(ctx, rt, p, "playlists.read", "collection.read")
 		if err != nil {
-			return err
+			return errors.Join(err, p.Close())
 		}
 		row, err := namedPlaylist(ctx, user, ref.Name)
 		if err != nil {
-			return err
+			return errors.Join(err, p.Close())
 		}
 		list = user.Listed(row, app)
 	} else {
 		list, err = playlistReaders(rt, p, app).Open(ctx, ref.PlaylistID(), cli.PlaylistRoute(in.Args[0]))
 	}
 	if err != nil {
-		return readError(err)
+		return errors.Join(readError(err), p.Close())
 	}
 	result, err := library.Browse(ctx, list, in.EntryTrack(), in.PageOptions())
-	return deliverPage(in, "entry", result, err)
+	return closeAndDeliverPage(p, in, "entry", result, err)
 }

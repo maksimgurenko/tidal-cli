@@ -7,7 +7,6 @@ import (
 
 	"tidal-cli/internal/cli"
 	"tidal-cli/internal/library"
-
 	"tidal-cli/internal/store"
 	"tidal-cli/internal/tidal"
 )
@@ -31,7 +30,6 @@ func personalRead(ctx context.Context, rt *runtime, in cli.Input) error {
 	if err != nil {
 		return sessionError(err)
 	}
-	rt.OnClose(p)
 	scope := in.Value("scope")
 	grants := []string{"collection.read"}
 	if strings.HasPrefix(in.Path, "playlist ") {
@@ -44,43 +42,48 @@ func personalRead(ctx context.Context, rt *runtime, in cli.Input) error {
 	}
 	user, err := personalLibrary(ctx, rt, p, grants...)
 	if err != nil {
-		return err
+		return errors.Join(err, p.Close())
 	}
+	var out cli.Result
 	switch in.Path {
 	case "collection list":
 		result, err := user.Collection(ctx, in.Args[0], in.PageOptions())
-		return deliverPage(in, in.Args[0], result, err)
+		return closeAndDeliverPage(p, in, in.Args[0], result, err)
 	case "collection check":
-		return membership(ctx, in, user)
+		out, err = membership(ctx, in, user)
 	case "playlist list":
 		result, err := user.Playlists(ctx, scope, in.Value("name"), in.PageOptions())
-		return deliverPage(in, "playlist", result, err)
+		return closeAndDeliverPage(p, in, "playlist", result, err)
 	default:
-		client, country, err := catalog(ctx, rt, p)
-		if err != nil {
-			return err
+		client, country, catalogErr := catalog(ctx, rt, p)
+		if catalogErr != nil {
+			return errors.Join(catalogErr, p.Close())
 		}
-		return findTrack(ctx, in, user, tidal.Reader{Client: client, Country: country, BaseURL: rt.BaseURL, Now: rt.Now})
+		out, err = findTrack(ctx, in, user, tidal.Reader{Client: client, Country: country, BaseURL: rt.BaseURL, Now: rt.Now})
 	}
+	if err = errors.Join(err, p.Close()); err != nil {
+		return err
+	}
+	return in.Deliver(out)
 }
 
-func membership(ctx context.Context, in cli.Input, user library.Personal) error {
+func membership(ctx context.Context, in cli.Input, user library.Personal) (cli.Result, error) {
 	keys := in.MembershipKeys()
 	saved, err := user.Membership(ctx, keys)
 	if err != nil {
-		return readError(err)
+		return cli.Result{}, readError(err)
 	}
 	out := cli.Result{Kind: "membership"}
 	for i, key := range keys {
 		out.Data = append(out.Data, cli.Row{"input": in.Args[i], "type": strings.TrimSuffix(key.Type, "s"), "id": key.ID, "saved": saved[i]})
 	}
-	return in.Deliver(out)
+	return out, nil
 }
 
-func findTrack(ctx context.Context, in cli.Input, user library.Personal, app library.Reader) error {
+func findTrack(ctx context.Context, in cli.Input, user library.Personal, app library.Reader) (cli.Result, error) {
 	lists, err := user.Playlists(ctx, in.Value("scope"), "", library.Options{All: true})
 	if err != nil {
-		return readError(err)
+		return cli.Result{}, readError(err)
 	}
 	track := in.EntryTrack()
 	out := cli.Result{Kind: "entry", Columns: strings.Fields("playlistId position entryId id title accessLimitation")}
@@ -89,7 +92,7 @@ func findTrack(ctx context.Context, in cli.Input, user library.Personal, app lib
 		out.Data = append(out.Data, cli.PageResult("entry", hits).Data...)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
-				return err
+				return cli.Result{}, err
 			}
 			out.Issues = append(out.Issues, cli.Issue{Input: "playlist:" + r.Key.ID, Reason: r.Name + " · " + err.Error()})
 			var rate tidal.RateLimitError
@@ -99,7 +102,7 @@ func findTrack(ctx context.Context, in cli.Input, user library.Personal, app lib
 			}
 		}
 	}
-	return in.Deliver(out)
+	return out, nil
 }
 
 func namedPlaylist(ctx context.Context, user library.Personal, name string) (library.Resource, error) {
@@ -108,4 +111,12 @@ func namedPlaylist(ctx context.Context, user library.Personal, name string) (lib
 		return library.Resource{}, readError(err)
 	}
 	return cli.ResolvePlaylist(name, matches)
+}
+
+// All renewable reads have finished before output can block on a pipe.
+func closeAndDeliverPage(p *store.Profile, in cli.Input, kind string, result library.Result, err error) error {
+	if closeErr := p.Close(); closeErr != nil {
+		return errors.Join(err, closeErr)
+	}
+	return deliverPage(in, kind, result, err)
 }

@@ -1,0 +1,20 @@
+Usage  tidal search track QUERY [--artist NAME] [OPTIONS]
+       tidal search track --isrc CODE [OPTIONS]
+
+QUERY is one title or phrase. Quote spaces. Results are ranked.
+  --artist NAME    Match a credited artist's full name
+  --isrc CODE      List all releases of a recording instead of a title search
+  --limit N        Page size (default 20)
+  --cursor TOKEN   Continue the same search
+  --all            Read every page (excludes --limit and --cursor)
+  --fields LIST    Comma-separated track fields, e.g. id,title,artists,bpm
+  --json           Structured output
+  --no-prompt      Disable terminal prompts
+  -h, --help       Show this help
+
+Examples
+  tidal search track Run --artist "Ida Vale"
+  tidal search track --isrc USABC2400001
+  tidal show track:101
+
+Read only. No approval needed.

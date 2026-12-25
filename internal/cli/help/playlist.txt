@@ -1,0 +1,18 @@
+Usage  tidal playlist ACTION [ARGUMENTS] [OPTIONS]
+
+Browse    list       entries     find
+Edit      create     edit        add         remove      move
+          replace    sort        shuffle     clear       delete
+Copy      duplicate  merge       copy
+Maintain  dedupe     refresh     rotate
+
+Targets accept a playlist ID, TIDAL link or name:NAME.
+Positions start at 1. All actions except Browse prepare proposals.
+Shared options  --json  --no-prompt  -h, --help
+
+Examples
+  tidal playlist list --name Gym
+  tidal playlist entries p8 --all
+  tidal playlist add p8 101 102
+  tidal playlist remove p7 --positions 3
+  tidal help playlist add

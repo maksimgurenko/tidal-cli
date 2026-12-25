@@ -75,7 +75,7 @@ func (i Input) MembershipKeys() []music.ResourceKey {
 	keys := make([]music.ResourceKey, len(i.Args))
 	for n, arg := range i.Args {
 		ref, _ := ParseRef(arg, "")
-		keys[n] = music.ResourceKey{Type: ref.Kind + "s", ID: ref.ID}
+		keys[n] = ref.ResourceKey()
 	}
 	return keys
 }

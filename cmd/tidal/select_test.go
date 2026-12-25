@@ -146,7 +146,7 @@ func TestT18Sources(t *testing.T) {
 	directoryRun(t, rt, 3, "select", "--from", "playlist:p4", "--exclude", "favorites")
 }
 
-func TestT18Plans(t *testing.T) {
+func TestT18PlansC05(t *testing.T) {
 	rt := personalFixture(t, selectionAPI(t))
 	for _, tc := range []struct{ args, ids string }{
 		{"artist:7 --order popularity:desc --count 2", "105 106"},
@@ -203,5 +203,23 @@ func TestT18PrivateSourceGrants(t *testing.T) {
 			api(w, r)
 		}, grants...)
 		directoryRun(t, rt, code, "select", "--from", "favorites", "--exclude", "playlist:p4", "--json")
+	}
+}
+
+func TestT18G11G12Sources(t *testing.T) {
+	rt := personalFixture(t, selectionAPI(t), "collection.read")
+	for _, tc := range []struct{ args, ids string }{
+		{"--from favorites --from playlist:repeat --from playlist:p4", "101 104 105 106 107 103"},
+		{"--from similar:101 --exclude favorites --exclude playlist:repeat", "106"},
+		{"--from similar:101 --exclude favorites --exclude playlist:p4", ""},
+	} {
+		r, _ := directoryRun(t, rt, 0, strings.Fields("select "+tc.args+" --json")...)
+		var ids []string
+		for _, row := range r.Data {
+			ids = append(ids, row["id"].(string))
+		}
+		if r.Kind != "track" || strings.Join(ids, " ") != tc.ids {
+			t.Fatal(tc.args, r)
+		}
 	}
 }

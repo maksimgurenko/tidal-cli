@@ -1,6 +1,6 @@
 # TIDAL CLI implementation tickets
 
-Start with **[T01](T01.md)**. Twelve fixture tracks prove the core workout without infrastructure. **[T03](T03.md)** and **[T04](T04.md)** can start in parallel. Today [main](../cmd/tidal/main.go) and [Cobra](../internal/cli/root.go) provide placeholder help. [Import checks](../architecture_test.go) and package declarations exist. Feature behavior and executable scenario tests are future work. See the [command owners](T03.md#handler-handoffs).
+T01–T50 are integrated. See [T51 offline checks](../dev/T51.md) and the [command owners](T03.md#handler-handoffs). Live validation and release decisions remain with [T52](T52.md).
 
 ## Delivery and coverage
 

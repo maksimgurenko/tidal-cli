@@ -1,6 +1,6 @@
 # Development access
 
-These standalone Python helpers let developers exercise HTTP and sign-in while the Go CLI is under construction. They do not complete T06, T09 or the live acceptance gates. Use synthetic data for agents and automated tests.
+Use the [Go fixture and candidate checks](T51.md) for offline verification. These standalone Python helpers are separate development examples. Only [T52](../tickets/T52.md) covers live validation.
 
 ## Local demo for agents
 

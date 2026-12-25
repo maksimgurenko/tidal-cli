@@ -2,7 +2,7 @@
 
 [General specification](../README.md) · 130 scenarios in 11 features
 
-Use the scenario ID when discussing a behavior. Each Gherkin scenario describes a starting situation (**Given**), an action (**When**) and an observable result (**Then**). The examples use illustrative track IDs and one-based playlist positions. They describe expected behavior and have no executable step definitions yet.
+Each scenario describes a starting situation (**Given**), an action (**When**) and an observable result (**Then**). The examples use illustrative track IDs and one-based playlist positions. [Go tests](../dev/T51.md) reference scenario IDs directly.
 
 **Every remote change follows [J — Preview and approval](J-approval.feature)**, including changes described in other features. A search, selection or preview never alters a playlist or collection.
 

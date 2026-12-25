@@ -1,5 +1,7 @@
 # TIDAL CLI triage
 
+This is the original implementation order. See the [ticket index](README.md) for current status.
+
 ## Start now
 
 1. **[T01](T01.md) first.** Write `TestG03` beside `selection.Build`. Twelve five-minute tracks must fill 10/40/10 minutes in 2/8/2 slots. Test the overlapping ranges too. This proves the core idea offline and starts the shared `music` types for T02.

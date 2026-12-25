@@ -4,7 +4,7 @@
 
 Build one Go executable for Linux. **Selection works on values. Approval works on an immutable plan.** Twelve fixture tracks illustrate G03. Varied pools must separately pass capacity checks. A later process can approve the exact list even if the recommendations have changed. A change to the destination invalidates the preview.
 
-The executable currently has provisional help only. The packages, build and import check exist. The interfaces and behavior below are design decisions for implementation. `CLI.md` owns public syntax, help, interaction, output formats and exit behavior.
+The [offline candidate](dev/T51.md) registers all command handlers. The static build policy keeps unvalidated operations disabled. `CLI.md` owns public syntax, help, interaction, output formats and exit behavior.
 
 ## Stack
 
@@ -19,7 +19,7 @@ The executable currently has provisional help only. The packages, build and impo
 
 Python with Click and SQLite would make early experiments cheap, at the cost of managing a Python environment or bundling one. Rust with clap, reqwest and rusqlite would also support strong ID types and a native executable. Go gives us the needed type checks with a small synchronous HTTP and testing toolkit. Network waits and correctness of edits matter more here than CPU throughput.
 
-Only Cobra and its dependencies are pinned today. Add the other libraries with their first consumers and commit `go.mod` and `go.sum` together. A separate Linux amd64 build with Go 1.27.5 and `CGO_ENABLED=0` compiled oauth2 v0.36.0, go-keyring v0.2.9 and modernc.org/sqlite v1.61.1 together and queried an in-memory SQLite database. This checked build compatibility only for that environment.
+[go.mod](go.mod) pins the dependencies. Commit module changes together with [go.sum](go.sum).
 
 ## Layout and ownership
 
@@ -198,19 +198,20 @@ gofmt -l cmd internal architecture_test.go
 go mod tidy -diff
 go mod verify
 go vet ./...
+go test -count=1 -run '^TestImports$' .
 go test -count=1 ./...
 build_dir=$(mktemp -d)
 CGO_ENABLED=0 go build -trimpath -o "$build_dir/tidal" ./cmd/tidal
 "$build_dir/tidal" --help
 ```
 
-Today these check the scaffold, import rules and provisional help. The Gherkin files have no executable steps. Add tests by scenario ID alongside each feature.
+Go tests identify scenarios by ID. The feature files are specifications without a separate Gherkin runner. See the [candidate checks](dev/T51.md) for coverage, packaging and fixture smoke commands.
 
 - **Unit tests.** Cover G03, G13 and G14 with overlapping ranges, unknown lengths in timed and untimed selections, repeated source occurrences under both policies, exact bounds, artist constraints and shortfalls. Test E07 with distinct item IDs. Check that the operation partitions cover every change exactly once across batches.
 - **Light integration tests.** Use `httptest.Server`, real temporary SQLite files, fake time and a fake credential store. Round-trip a projected selection through preview and inspection. Run K09 across processes with contention, stale commit failure and restoration, crashes around each durable marker, lost responses, expiry during a send, logout before decision and failed output. Assert zero mutations before approval, no sends after stale detection or expiry and at most one dispatch per journaled request.
-- **Smoke checks.** First check a local build and provisional help. As commands land, test pipes, stream separation and failure reporting against the public contract in `CLI.md`. Before enabling personal features, separately validate registration, refresh, actual grants, Secret Service and data coverage in an authorized environment. For live edit tests use disposable targets with explicit preview and approval for every change including cleanup.
+- **Smoke checks.** Check contextual help, local failures and disabled operations on the extracted binary. Test pipes, stream separation and recovery against loopback fixtures. Reserve real credentials, grants, coverage and disposable targets for T52.
 
-A practical first slice is G03 with local fixtures. Then connect a paged read path, build E07 as a pure plan and test the J/K09 workflow across processes. Connect real mutations only after the approval and recovery tests pass.
+The [Gym](dev/T43.md) and [write safety](dev/T44.md) walkthroughs exercise selection, preview, approval and recovery across processes.
 
 ## Validation gates
 

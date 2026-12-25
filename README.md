@@ -1,12 +1,12 @@
 # TIDAL CLI
 
-**General specification · Draft for review**
+**Offline Linux candidate.** Run `tidal --help` or `tidal help playlist add` to explore the interface. Local proposal inspection, rejection and logout remain available. Setup, login, account status, service reads and remote changes are disabled pending [T52](tickets/T52.md). The workflows below describe behavior exercised with synthetic data.
 
 A command-line tool for finding music, inspecting recordings and managing a personal TIDAL collection. It works in a terminal and in shell pipelines. You can explore freely. **Every change to a playlist or collection requires a preview and explicit approval.**
 
 [First search and CLI reference](CLI.md) · [Architecture and setup](Architecture.md) · [Browse the 130 use cases](use-cases/README.md) · [Build a workout playlist](use-cases/G-selection.feature) · [Review changes](use-cases/J-approval.feature)
 
-For development, use the [local demo and OAuth checks](dev/README.md). Agents can test sign-in, token refresh and playlist reads with synthetic data without accessing a personal account.
+For development, follow the [offline candidate checks](dev/T51.md). The Go fixtures run with temporary profiles, fake credentials and local recording servers.
 
 ## Example workflow
 
@@ -31,7 +31,7 @@ You want an hour of music for the gym. The first ten minutes should ease you in,
 | Control changes | Inspect proposed changes, approve or reject them and verify the outcome. | [Approval](use-cases/J-approval.feature) |
 | Work in a shell | Sign in, inspect permissions, select fields, pipe results and handle failures. | [Terminal](use-cases/K-terminal.feature) |
 
-Playback, audio downloads, audio analysis and external metadata services are outside this draft. The project uses Go for a single Linux CLI with TIDAL's public API and local processing. The current scaffold has provisional help only. `CLI.md` covers the public interface. Release order remains open.
+Playback, audio downloads, audio analysis and external metadata services are outside scope. The single Go executable targets Linux amd64.
 
 ## How the CLI treats music
 
@@ -84,4 +84,4 @@ The [TIDAL Web API](https://tidal-music.github.io/tidal-api-reference/) publishe
 
 The earlier catalog search used an existing setup. [Validation gates](Architecture.md#validation-gates) separate clean installation, user grants, regional coverage and offline limits from later approved tests on disposable targets. Keep each dependent path disabled until it passes. The workout check requires a real 10/40/10 selection, followed by an explicitly approved creation and a matching saved order. A correctly reported shortfall remains useful on any individual run.
 
-The linked scenarios define acceptance criteria for a future implementation.
+[Go tests](Architecture.md#building-and-testing) exercise the linked scenarios by ID.

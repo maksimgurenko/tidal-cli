@@ -1,6 +1,6 @@
 # Using `tidal`
 
-**Interface proposal.** Today the executable displays placeholder help. All commands, help screens, accounts, music, IDs and terminal sessions below are illustrative. The sessions are independent. Lines starting with `$` are shell commands.
+**Offline candidate.** Help, local proposal list/show/reject and logout are available. All other valid command paths currently return exit 1 and an `error[UNAVAILABLE]` diagnostic until [live validation](tickets/T52.md). The independent examples below illustrate enabled behavior with sample data. Lines starting with `$` are shell commands.
 
 **Explore freely. Review every change.** A playlist or collection command that would change TIDAL first shows a proposal. You can leave it pending, reject it or explicitly approve its ID. A successful preview means nothing has been written.
 

@@ -66,7 +66,9 @@ func PageResult(kind string, result library.Result) Result {
 		render = entryRow
 	}
 	for _, r := range result.Rows {
-		out.Data = append(out.Data, render(r))
+		row := render(r)
+		addDiscoveryFields(row, r)
+		out.Data = append(out.Data, row)
 	}
 	return out
 }

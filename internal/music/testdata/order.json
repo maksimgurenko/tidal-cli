@@ -1,0 +1,25 @@
+{
+ "tracks":[
+  {"ID":"a","BPM":"135","Popularity":"0.5","Duration":1000000000,"Title":"One","Artists":[{"Name":"B"}],"ReleaseDate":"2010-01-01"},
+  {"ID":"x"},
+  {"ID":"b","BPM":"115","Popularity":"1","Duration":2000000000,"Title":"Two","Artists":[{"Name":"C"}],"ReleaseDate":"2009-02-01"},
+  {"ID":"c","BPM":"125","Popularity":"0","Duration":3000000000,"Title":"Four","Artists":[{"Name":"A"}],"ReleaseDate":"2009-01-01"},
+  {"ID":"d","BPM":"125.0","Popularity":"0.50","Duration":2000000000,"Title":"Two","Artists":[{"Name":"B"},{"Name":"Z"}],"ReleaseDate":"2009-01-01"},
+  {"ID":"y"}
+ ],
+ "orders":{
+  "bpm":["b","c","d","a","x","y"],
+  "bpm:asc":["b","c","d","a","x","y"],
+  "bpm:desc":["a","c","d","b","x","y"],
+  "popularity:asc":["c","a","d","b","x","y"],
+  "popularity:desc":["b","a","d","c","x","y"],
+  "duration:asc":["a","b","d","c","x","y"],
+  "duration:desc":["c","b","d","a","x","y"],
+  "artist:asc":["c","a","d","b","x","y"],
+  "artist:desc":["b","a","d","c","x","y"],
+  "title:asc":["c","a","b","d","x","y"],
+  "title:desc":["b","d","a","c","x","y"],
+  "release-date:asc":["c","d","b","a","x","y"],
+  "release-date:desc":["a","b","c","d","x","y"]
+ }
+}

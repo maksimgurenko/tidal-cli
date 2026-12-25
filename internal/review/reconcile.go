@@ -30,6 +30,24 @@ func (p Proposal) Disposition() string {
 	}
 }
 
+// MissingCreationID rules out even a read by name. Only the recorded reply
+// can identify a newly created playlist.
+func (p Proposal) MissingCreationID() bool {
+	g := p.Progress
+	if g == nil || len(g.Unverified) == 0 {
+		return false
+	}
+	n := g.Unverified[0]
+	if n < 1 || n > len(p.Plan.Changes) || p.Plan.Changes[n-1].Op != edit.OpCreate {
+		return false
+	}
+	if len(g.Attempts) == 0 {
+		return true
+	}
+	last := g.Attempts[len(g.Attempts)-1]
+	return !last.Refused && (last.Creation == nil || last.Creation.ID == "")
+}
+
 // reconcile is also the entire read-only path after an uncertain send.
 // Work on a copy so a failed commit cannot leak speculative progress.
 func (a Approval) reconcile(ctx context.Context, p Proposal) (Proposal, error) {
@@ -63,7 +81,7 @@ func (a Approval) reconcile(ctx context.Context, p Proposal) (Proposal, error) {
 	g.Bindings = maps.Clone(g.Bindings)
 	g.Differences = nil
 	p.Progress = &g
-	missingID := p.Plan.Changes[n-1].Op == edit.OpCreate && (attempt.Creation == nil || attempt.Creation.ID == "")
+	missingID := p.MissingCreationID()
 	if attempt.Refused {
 		g.Failed = append(g.Failed, g.Unverified...)
 		g.Unverified = nil

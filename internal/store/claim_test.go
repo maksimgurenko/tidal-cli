@@ -115,7 +115,7 @@ func TestJ11LostDecision(t *testing.T) {
 			if _, err := review.Approve(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
 				t.Fatal(err)
 			}
-			if _, err := review.Resume(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
+			if _, err := review.Retry(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
 				t.Fatal(err)
 			}
 		})
@@ -138,7 +138,7 @@ func TestJ18Checkpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	var inspect *review.InspectionRequired
-	if _, err := review.Resume(ctx, a, id); !errors.As(err, &inspect) {
+	if _, err := review.Retry(ctx, a, id); !errors.As(err, &inspect) {
 		t.Fatal(err)
 	}
 	checkpoint, err := review.Inspect(ctx, p, claimScope, id, claimTime)
@@ -149,7 +149,7 @@ func TestJ18Checkpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Now = func() time.Time { return claimTime.Add(time.Minute) }
-	resumed, err := review.Resume(ctx, a, id)
+	resumed, err := review.Retry(ctx, a, id)
 	if !errors.Is(err, review.ErrStale) || resumed.State != "stale" || resumed.Revision != 6 || !resumed.Deadline.Equal(r.Deadline) || len(resumed.Progress.Verified) != 1 || len(resumed.Progress.Differences) != 1 {
 		t.Fatal(err, resumed)
 	}
@@ -263,7 +263,7 @@ func TestJ11StaleOrderAfterCheckpoint(t *testing.T) {
 		}
 		s.Name = name
 		s.Entries[0].ItemID, s.Entries[1].ItemID = "y", "x"
-		blocked, err := review.Resume(ctx, a, id)
+		blocked, err := review.Retry(ctx, a, id)
 		if err == nil || blocked.State != "checking" || len(blocked.Progress.Differences) != 1 || blocked.Progress.Differences[0].Expected != music.ItemID("x") {
 			t.Fatal(blocked, err)
 		}
@@ -276,7 +276,7 @@ func TestJ11StaleOrderAfterCheckpoint(t *testing.T) {
 	}
 	a := acceptance(p)
 	a.Live = func(context.Context) (review.Observation, error) { t.Fatal("rechecked a closed ID"); return live(ctx) }
-	for _, attempt := range []func(context.Context, review.Approval, string) (review.Proposal, error){review.Approve, review.Resume} {
+	for _, attempt := range []func(context.Context, review.Approval, string) (review.Proposal, error){review.Approve, review.Retry} {
 		var required *review.InspectionRequired
 		if _, err := attempt(ctx, a, id); !errors.As(err, &required) {
 			t.Fatal(err)
@@ -285,7 +285,36 @@ func TestJ11StaleOrderAfterCheckpoint(t *testing.T) {
 	if err := p.Delivered(ctx, r, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := review.Resume(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
+	if _, err := review.Retry(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
+		t.Fatal(err)
+	}
+}
+
+func TestJ18AttemptedPending(t *testing.T) {
+	isolate(t)
+	db := openProfile(t)
+	ctx := t.Context()
+	id := seedClaim(t, db)
+	a := acceptance(db)
+	p, err := review.Approve(ctx, a, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Progress.Verified = []int{1}
+	p.Progress.Pending = []int{2}
+	p.Progress.Attempts = []review.Attempt{{Changes: []int{1}}, {Changes: []int{2}}}
+	if err := db.transition(ctx, p, p.Deadline, "recoverable"); err != nil {
+		t.Fatal(err)
+	}
+	p, err = review.Inspect(ctx, db, claimScope, id, claimTime)
+	if err != nil || db.Delivered(ctx, p, true) != nil {
+		t.Fatal(err)
+	}
+	a.Live = func(context.Context) (review.Observation, error) {
+		t.Fatal("reopened attempted request")
+		return review.Observation{}, nil
+	}
+	if _, err := review.Retry(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
 		t.Fatal(err)
 	}
 }

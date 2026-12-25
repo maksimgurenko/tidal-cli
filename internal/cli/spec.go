@@ -79,7 +79,7 @@ var commands = []command{
 	{"proposal show", "ID", "Inspect a retained preview or write report.", "ID", ""},
 	{"proposal approve", "ID", "Explicitly approve this exact preview before its 30-minute deadline.", "ID", ""},
 	{"proposal reject", "ID", "Discard the pending preview without applying it.", "ID", ""},
-	{"proposal retry", "ID", "Continue an approved checkpoint or check an uncertain result. Never resend an attempted write.", "ID", ""},
+	{"proposal retry", "ID", "Run proposal show ID first. Resume a verified checkpoint within the hour or read back an uncertain result even after expiry. Never resend an attempted write.", "ID", ""},
 }
 
 var optionValues = map[string]string{

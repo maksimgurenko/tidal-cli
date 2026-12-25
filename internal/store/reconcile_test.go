@@ -171,6 +171,11 @@ func TestJ13J15DurableIdentity(t *testing.T) {
 					}
 				}
 				p, err := review.Approve(ctx, a, id)
+				if mode == "fault" {
+					if _, e := db.db.Exec("DROP TRIGGER fail"); e != nil {
+						t.Fatal(e)
+					}
+				}
 				switch mode {
 				case "lost", "fault":
 					if !errors.Is(err, review.ErrUnverified) || p.Progress.Created != nil || w.sends != 1 || len(p.Progress.Pending) != 3 || p.Progress.Attempts[0].Creation != nil {
@@ -186,6 +191,29 @@ func TestJ13J15DurableIdentity(t *testing.T) {
 					}
 				}
 			})
+			if mode == "lost" || mode == "fault" {
+				db := openProfile(t)
+				now := claimTime.Add(time.Hour)
+				rows, err := review.List(ctx, db, claimScope, now)
+				if err != nil || len(rows) != 1 || rows[0].State != "unverified" {
+					t.Fatal(err, rows)
+				}
+				p, err := review.Inspect(ctx, db, claimScope, id, now)
+				if err != nil || !p.MissingCreationID() || db.Delivered(ctx, p, true) != nil {
+					t.Fatal(err, p)
+				}
+				a := scriptedApproval(db, w, d.Target)
+				a.Now = func() time.Time { return now }
+				a.Live = func(context.Context) (review.Observation, error) {
+					t.Fatal("looked up playlist without creation ID")
+					return review.Observation{}, nil
+				}
+				got, err := review.Retry(ctx, a, id)
+				if !errors.Is(err, review.ErrUnverified) || got.State != "unverified" || len(got.Progress.Pending) != 3 || got.Progress.Created != nil || w.sends != 1 {
+					t.Fatal(err, got)
+				}
+				return
+			}
 			if mode != "restart" {
 				return
 			}
@@ -198,7 +226,7 @@ func TestJ13J15DurableIdentity(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.snapshot.Entries[1].ItemID = "z"
-			p, err = review.Resume(ctx, scriptedApproval(db, w, d.Target), id)
+			p, err = review.Retry(ctx, scriptedApproval(db, w, d.Target), id)
 			if !errors.Is(err, review.ErrStale) || p.State != "stale" || w.sends != 2 || len(p.Progress.Differences) != 1 {
 				t.Fatal(err, p)
 			}

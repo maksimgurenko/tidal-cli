@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"tidal-cli/internal/edit"
 	"tidal-cli/internal/review"
 )
 
@@ -35,5 +36,14 @@ func TestJ07ApplicationResult(t *testing.T) {
 		if code == 8 && !strings.Contains(b.String(), `"expected":true,"observed":false`) {
 			t.Fatal(b.String())
 		}
+	}
+}
+
+func TestJ15ManualInspection(t *testing.T) {
+	p := review.Proposal{State: "unverified", Progress: &review.Progress{Unverified: []int{1}, Pending: []int{2}, Attempts: []review.Attempt{{Changes: []int{1}}}}}
+	p.Plan.Changes = []edit.Change{{Operation: edit.Operation{Op: edit.OpCreate}}, {Operation: edit.Operation{Op: edit.OpAdd}}}
+	r := ApplicationResult(p)
+	if r.Diagnostic.Exit != 8 || !strings.Contains(r.Diagnostic.Message, "tidal playlist list --scope owned --all") {
+		t.Fatal(r)
 	}
 }

@@ -31,16 +31,37 @@ type Approval struct {
 }
 
 func Approve(ctx context.Context, a Approval, id string) (Proposal, error) {
-	return a.start(ctx, id, "pending")
+	p, err := a.lookup(ctx, id)
+	if err != nil {
+		return Proposal{}, err
+	}
+	if p.State != "pending" {
+		return Proposal{}, ErrUnusable
+	}
+	return a.advance(ctx, p)
 }
 
-// Resume only accepts inspected checkpoints. An uncertain retry must take
-// a different, read-only path.
-func Resume(ctx context.Context, a Approval, id string) (Proposal, error) {
-	return a.start(ctx, id, "recoverable")
+// Retry may resume an inspected checkpoint. Uncertain attempts only allow
+// reconciliation, even when readback resolves them with work remaining.
+func Retry(ctx context.Context, a Approval, id string) (Proposal, error) {
+	p, err := a.lookup(ctx, id)
+	if err != nil {
+		return Proposal{}, err
+	}
+	switch p.State {
+	case "recoverable":
+		return a.advance(ctx, p)
+	case "unverified":
+		if p.MissingCreationID() || a.authorize(p) != nil {
+			return p, ErrUnverified
+		}
+		return a.reconcile(ctx, p)
+	default:
+		return Proposal{}, ErrUnusable
+	}
 }
 
-func (a Approval) start(ctx context.Context, id, state string) (Proposal, error) {
+func (a Approval) lookup(ctx context.Context, id string) (Proposal, error) {
 	s, err := a.Store.ActiveScope(ctx)
 	if err != nil {
 		return Proposal{}, err
@@ -51,31 +72,28 @@ func (a Approval) start(ctx context.Context, id, state string) (Proposal, error)
 	if err := a.Store.CheckReports(ctx, s); err != nil {
 		return Proposal{}, err
 	}
-	p, err := a.Store.Load(ctx, s, id)
-	if err != nil {
-		return Proposal{}, err
+	return a.Store.Load(ctx, s, id)
+}
+
+func (a Approval) authorize(p Proposal) error {
+	if err := a.Policy.Check(p.Command, p.Plan); err != nil {
+		return err
 	}
-	if p.State != state {
-		return Proposal{}, ErrUnusable
+	if p.Plan.Target == edit.Playlist {
+		if err := a.Policy.Require("playlist entries"); err != nil {
+			return err
+		}
 	}
-	return a.advance(ctx, p)
+	return a.Local(p.Scope)
 }
 
 // Called directly for the checkpoint just committed in this same invocation.
 // Such a checkpoint already carries the inspection barrier in case of a crash.
 func (a Approval) advance(ctx context.Context, p Proposal) (Proposal, error) {
-	if err := a.Policy.Check(p.Command, p.Plan); err != nil {
-		return p, err
-	}
-	if p.Plan.Target == edit.Playlist {
-		if err := a.Policy.Require("playlist entries"); err != nil {
-			return p, err
-		}
-	}
 	if !p.canAdvance() {
 		return Proposal{}, ErrUnusable
 	}
-	if err := a.Local(p.Scope); err != nil {
+	if err := a.authorize(p); err != nil {
 		return p, err
 	}
 	now := a.Now().UTC()
@@ -153,8 +171,16 @@ func (p Proposal) canAdvance() bool {
 		return p.Progress == nil
 	}
 	g := p.Progress
-	if p.State != "recoverable" || !boundary || len(g.Pending) == 0 || len(g.Verified)+len(g.Pending) != next-1 || !p.Deadline.Equal(g.ApprovedAt.Add(time.Hour)) {
+	if p.State != "recoverable" || !boundary || len(g.Failed)+len(g.Unverified) != 0 || len(g.Pending) == 0 || len(g.Verified)+len(g.Pending) != next-1 || !p.Deadline.Equal(g.ApprovedAt.Add(time.Hour)) {
 		return false
+	}
+	// Never trust a checkpoint that puts an attempted change back in the queue.
+	for _, attempt := range g.Attempts {
+		for _, n := range attempt.Changes {
+			if n < 1 || n > len(g.Verified) {
+				return false
+			}
+		}
 	}
 	for i, n := range g.Verified {
 		if n != i+1 {

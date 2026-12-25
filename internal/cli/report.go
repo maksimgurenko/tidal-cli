@@ -74,6 +74,9 @@ func ApplicationResult(p review.Proposal) Result {
 	if len(g.Unverified) > 0 {
 		reason = fmt.Sprintf("Change %d could not be verified.", g.Unverified[0])
 	}
+	if p.MissingCreationID() {
+		reason += " No creation ID was saved. Check tidal playlist list --scope owned --all manually. Any follow-up requires a new preview and explicit approval."
+	}
 	exit := 7
 	if r.Status == "unverified" {
 		exit = 8

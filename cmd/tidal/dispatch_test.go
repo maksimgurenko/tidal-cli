@@ -184,7 +184,7 @@ func TestJ03J08K16Dispatch(t *testing.T) {
 			if _, err := review.Approve(ctx, a, id); err == nil {
 				t.Fatal("approved twice")
 			}
-			if _, err := review.Resume(ctx, a, id); err == nil {
+			if _, err := review.Retry(ctx, a, id); err == nil {
 				t.Fatal("retried attempt")
 			}
 			if n := int(sends.Load()); n != tc.sends {

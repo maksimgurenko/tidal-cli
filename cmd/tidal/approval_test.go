@@ -127,7 +127,7 @@ func TestJ05J12J16Approval(t *testing.T) {
 			if _, err := review.Approve(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
 				t.Fatal(err)
 			}
-			if _, err := review.Resume(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
+			if _, err := review.Retry(ctx, a, id); !errors.Is(err, review.ErrUnusable) {
 				t.Fatal(err)
 			}
 		})

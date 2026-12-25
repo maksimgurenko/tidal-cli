@@ -151,6 +151,9 @@ func configureWriteFixture(rt *runtime, option string) {
 			return applyProposal(ctx, rt, in, in.Args[0], func(ctx context.Context, a review.Approval, id string) (review.Proposal, error) {
 				ctx, cancel := context.WithCancel(ctx)
 				defer cancel()
+				if option == "pause-page" {
+					pauseApproval(&a)
+				}
 				a.Store = crashStore{a.Store, option, cancel}
 				if option == "deadline" {
 					now := rt.Now()

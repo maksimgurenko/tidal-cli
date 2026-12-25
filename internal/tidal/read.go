@@ -80,7 +80,7 @@ func (r Reader) endpoint(q library.Query, link string) (string, error) {
 			params[key] = v
 		}
 	}
-	if r.Country != "" {
+	if r.Country != "" && !strings.HasPrefix(q.Path, "/v2/userCollection") {
 		if params.Has("countryCode") && !slices.Equal(params["countryCode"], []string{r.Country}) {
 			return "", errLink
 		}

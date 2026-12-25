@@ -17,10 +17,16 @@ func copyFixture(t *testing.T) *insertFixture {
 		id, _, items := strings.Cut(strings.TrimPrefix(r.URL.Path, "/v2/playlists/"), "/relationships/items")
 		ids, ok := map[string][]string{
 			"aba": {"101", "102", "101"}, "ab": {"101", "102"}, "bc": {"102", "103"},
-			"mixed": {"101", "v", "102", "102", "103"}, "unsafe": {"v", "109", "110"}, "partial": {"101", "102"},
+			"mixed": {"101", "v", "102", "102", "103"}, "unsafe": {"v", "109", "110"}, "partial": {"101", "102"}, "drift": {"101", "102"},
 		}[id]
+		if id == "p7" && r.Header.Get("Authorization") != "Bearer "+fixtureUserToken {
+			t.Error("destination requires user credentials")
+		}
 		if !ok {
 			return false
+		}
+		if r.Header.Get("Authorization") != "Bearer "+fakeAppToken {
+			t.Error("expected app credentials", id)
 		}
 		if !items {
 			reads[id]++
@@ -37,6 +43,9 @@ func copyFixture(t *testing.T) *insertFixture {
 		if id == "partial" {
 			w.WriteHeader(503)
 			return true
+		}
+		if id == "drift" && reads[id] > 1 {
+			ids[1] = "103"
 		}
 		var rows []string
 		for i, track := range ids[1:] {
@@ -99,7 +108,7 @@ func TestE13MergeSmoke(t *testing.T) {
 	f.description = "Combined"
 	f.visibility = "PUBLIC"
 	f.mu.Unlock()
-	id := f.preview(t, "merge", "ab", "bc", "--name", "Gym", "--description", "Combined", "--visibility", "public")
+	id := f.preview(t, "merge", "ab", "https://tidal.com/playlist/bc", "--name", "Gym", "--description", "Combined", "--visibility", "public")
 	out, _ := f.run(t, 0, "proposal", "show", id, "--json")
 	if !strings.Contains(out, `"input":3,"reason":"repeated input"`) || f.writeCount() != 0 {
 		t.Fatal(out)
@@ -142,6 +151,7 @@ func TestCopySelectedAppend(t *testing.T) {
 
 func TestCopyRefusals(t *testing.T) {
 	f := copyFixture(t)
+	f.run(t, 5, "playlist", "duplicate", "drift", "--name", "Gym", "--json")
 	f.run(t, 4, "playlist", "duplicate", "mixed", "--name", "Gym", "--json")
 	f.run(t, 1, "playlist", "merge", "ab", "partial", "--name", "Gym", "--json")
 	f.run(t, 4, "playlist", "copy", "aba", "--positions", "1", "--to", "aba", "--json")
@@ -153,5 +163,47 @@ func TestCopyRefusals(t *testing.T) {
 	out, _ := f.run(t, 0, "proposal", "list", "--json")
 	if !strings.Contains(out, `"data":[]`) || f.writeCount() != 0 {
 		t.Fatal(out)
+	}
+}
+
+func TestCopySourceAccess(t *testing.T) {
+	for _, tc := range []struct {
+		arg, code       string
+		exit, app, user int
+	}{
+		{"restricted", "PLAYLIST_RESTRICTED", 0, 2, 4},
+		{"https://tidal.com/playlist/restricted", "PLAYLIST_RESTRICTED", 3, 1, 0},
+		{"restricted", "DENIED", 3, 1, 0},
+	} {
+		t.Run(tc.arg+tc.code, func(t *testing.T) {
+			var app, user int
+			f := newInsertFixtureWithSources(t, func(w http.ResponseWriter, r *http.Request) bool {
+				if !strings.HasPrefix(r.URL.Path, "/v2/playlists/restricted") {
+					return false
+				}
+				switch r.Header.Get("Authorization") {
+				case "Bearer " + fakeAppToken:
+					app++
+					w.WriteHeader(403)
+					fmt.Fprintf(w, `{"errors":[{"status":"403","code":%q}]}`, tc.code)
+				case "Bearer " + fixtureUserToken:
+					user++
+					if strings.HasSuffix(r.URL.Path, "items") {
+						fmt.Fprintf(w, `{"data":[%s]}`, sourceItem("101", 1))
+					} else {
+						fmt.Fprint(w, `{"data":{"type":"playlists","id":"restricted","attributes":{"name":"Restricted"}}}`)
+					}
+				default:
+					t.Error("unexpected credentials")
+				}
+				return true
+			})
+			f.run(t, tc.exit, "playlist", "duplicate", tc.arg, "--name", "Gym", "--json")
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if app != tc.app || user != tc.user || len(f.writes) != 0 {
+				t.Fatal(app, user, f.writes)
+			}
+		})
 	}
 }

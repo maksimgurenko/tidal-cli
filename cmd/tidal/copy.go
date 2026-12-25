@@ -38,12 +38,6 @@ func copyPreview(ctx context.Context, rt *runtime, in cli.Input) error {
 		if err != nil {
 			return review.Proposal{}, err
 		}
-		for i, ref := range refs {
-			refs[i], err = resolvePlaylist(ctx, evidence, ref)
-			if err != nil {
-				return review.Proposal{}, err
-			}
-		}
 		intent, err := in.CopyIntent(ctx, evidence, target, refs)
 		if err != nil {
 			return review.Proposal{}, cli.PreviewError(readError(err), target.ID)

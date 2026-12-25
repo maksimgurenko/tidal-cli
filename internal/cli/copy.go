@@ -6,23 +6,44 @@ import (
 	"strings"
 
 	"tidal-cli/internal/edit"
+	"tidal-cli/internal/library"
 	"tidal-cli/internal/music"
 	"tidal-cli/internal/review"
 )
 
-func (in Input) CopyIntent(ctx context.Context, evidence review.Evidence, dest Ref, refs []Ref) (review.Intent, error) {
+func (in Input) CopyIntent(ctx context.Context, evidence library.Evidence, dest Ref, refs []Ref) (review.Intent, error) {
 	var sources []music.Snapshot
-	snapshots := map[music.PlaylistID]music.Snapshot{}
-	for _, src := range refs {
-		id := src.PlaylistID()
-		s, ok := snapshots[id]
-		if !ok {
-			var err error
-			s, err = evidence.Playlist(ctx, id)
+	type sourceKey struct {
+		id    music.PlaylistID
+		route library.PlaylistRoute
+	}
+	snapshots := map[sourceKey]music.Snapshot{}
+	for i, src := range refs {
+		key := sourceKey{src.PlaylistID(), PlaylistRoute(in.Args[i])}
+		if src.Name != "" {
+			matches, err := evidence.Named(ctx, src.Name)
 			if err != nil {
 				return review.Intent{}, err
 			}
-			snapshots[id] = s
+			match, err := ResolvePlaylist(src.Name, matches)
+			if err != nil {
+				return review.Intent{}, err
+			}
+			key.id = music.PlaylistID(match.Key.ID)
+			if match.OwnerID == string(evidence.Personal.AccountID) {
+				key.route = library.PersonalPlaylist
+			} else {
+				key.route = library.PublicPlaylist
+			}
+		}
+		s, ok := snapshots[key]
+		if !ok {
+			var err error
+			s, err = evidence.SourcePlaylist(ctx, key.id, key.route)
+			if err != nil {
+				return review.Intent{}, err
+			}
+			snapshots[key] = s
 		}
 		if src.Name != "" && !strings.EqualFold(src.Name, s.Name) {
 			return review.Intent{}, review.ErrRenamed

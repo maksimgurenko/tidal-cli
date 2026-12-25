@@ -117,6 +117,14 @@ func fixtureMain(args []string) int {
 			return 1
 		}
 	}
+	// This is a dedicated test process. Never inherit host settings, including
+	// on manual invocations without a parent fixtureCommand.
+	os.Clearenv()
+	for _, key := range []string{"HOME", "XDG_STATE_HOME"} {
+		if err := os.Setenv(key, profile); err != nil {
+			return 1
+		}
+	}
 	rt, err := fixtureRuntime(profile, base, now)
 	if err != nil {
 		return 1

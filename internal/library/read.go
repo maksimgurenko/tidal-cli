@@ -30,6 +30,8 @@ type Query struct {
 }
 
 type Resource struct {
+	Seeds                                              []string
+	StationID                                          string
 	PlaylistID                                         music.PlaylistID
 	MixType, MixID                                     string
 	Key                                                music.ResourceKey
@@ -53,11 +55,12 @@ type Options struct {
 }
 
 type Page struct {
-	ParentID  string
-	NextError error // Invalid link after otherwise usable rows.
-	Rows      []Resource
-	Next      string
-	Revision  string
+	NextSource bool // Next begins another resource with an independent revision.
+	ParentID   string
+	NextError  error // Invalid link after otherwise usable rows.
+	Rows       []Resource
+	Next       string
+	Revision   string
 }
 
 type Issue struct{ Input, Reason string }
@@ -175,6 +178,9 @@ func Read(ctx context.Context, r Reader, q Query, opt Options) (out Result, err 
 		}
 		resume = true
 		c.Link = p.Next
+		if p.NextSource {
+			c.Revision = ""
+		}
 		c.Before += len(p.Rows)
 		c.Offset = 0
 		c.PageHash = ""

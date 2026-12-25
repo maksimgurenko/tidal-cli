@@ -181,3 +181,8 @@ func compareDirectory(a, b []Resource) error {
 	}
 	return nil
 }
+
+// Named resolves an edit target only after matching complete directories.
+func (e Evidence) Named(ctx context.Context, name string) ([]Resource, error) {
+	return matching(ctx, e.Personal, func(p Personal) ([]Resource, error) { return p.Named(ctx, name) }, compareDirectory)
+}

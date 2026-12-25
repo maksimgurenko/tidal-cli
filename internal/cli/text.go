@@ -69,7 +69,9 @@ func (r Result) text(encoded []byte, path string) ([]byte, error) {
 		return nil, err
 	}
 	var b bytes.Buffer
-	if r.Kind == "proposal" {
+	if r.preview != nil {
+		renderPreview(&b, *r.preview, values.Data[0])
+	} else if r.Kind == "proposal" {
 		for _, row := range values.Data {
 			for _, key := range slices.Sorted(maps.Keys(row)) {
 				if key != "changes" {

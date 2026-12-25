@@ -24,20 +24,21 @@ type disposable struct {
 type editRecorder struct {
 	catalogFixture
 	*disposable
+	sessions                sessionCounts
 	reads, rights, complete int
 	pages, writes           []string
 }
 
 func (s *disposable) editor(t *testing.T) *editRecorder {
 	f := &editRecorder{disposable: s}
-	rt := personalFixture(t, func(w http.ResponseWriter, r *http.Request) {
+	rt := countedPersonalFixture(t, func(w http.ResponseWriter, r *http.Request) {
 		s.Lock()
 		defer s.Unlock()
 		if !f.serve(w, r) {
 			t.Error("unexpected disposable request", r.Method, r.URL)
 			w.WriteHeader(400)
 		}
-	}, "playlists.read", "playlists.write", "collection.read")
+	}, &f.sessions, "playlists.read", "playlists.write", "collection.read")
 	f.catalogFixture = catalogFixture{rt.Profile, &httptest.Server{URL: rt.BaseURL}, rt.Now()}
 	return f
 }
@@ -153,6 +154,9 @@ func (f *editRecorder) serve(w http.ResponseWriter, r *http.Request) bool {
 			Meta struct{ PositionBefore string }
 		}
 		if json.NewDecoder(r.Body).Decode(&doc) != nil || len(doc.Data) == 0 {
+			return false
+		}
+		if r.Method == "PATCH" && len(doc.Data) != 1 {
 			return false
 		}
 		var added []string

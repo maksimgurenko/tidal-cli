@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -79,6 +80,15 @@ const fixtureUserToken = "synthetic-personal-token"
 // the API handler for reads after renewal and users/me.
 func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runtime {
 	t.Helper()
+	return countedPersonalFixture(t, api, new(sessionCounts), scopes...)
+}
+
+type sessionCounts struct {
+	identity, refresh, app atomic.Int64
+}
+
+func countedPersonalFixture(t *testing.T, api http.HandlerFunc, counts *sessionCounts, scopes ...string) *runtime {
+	t.Helper()
 	var ledger wireLedger
 	ready := make(chan struct{})
 	rt := setupRuntime(t, func(w http.ResponseWriter, r *http.Request) {
@@ -91,6 +101,7 @@ func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runt
 				return
 			}
 			if r.PostForm.Get("grant_type") == "client_credentials" {
+				counts.app.Add(1)
 				id, secret, ok := r.BasicAuth()
 				if !ok || id != "demo" || secret != fakeAppSecret {
 					t.Error("invalid app credentials")
@@ -100,6 +111,7 @@ func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runt
 				fmt.Fprintf(w, `{"access_token":%q,"expires_in":3600}`, fakeAppToken)
 				return
 			}
+			counts.refresh.Add(1)
 			if r.PostForm.Get("grant_type") != "refresh_token" || r.PostForm.Get("refresh_token") != "synthetic-refresh" || r.PostForm.Get("client_id") != "demo" {
 				t.Error("invalid refresh")
 				w.WriteHeader(400)
@@ -107,6 +119,7 @@ func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runt
 			}
 			fmt.Fprintf(w, `{"access_token":%q,"expires_in":3600}`, fixtureUserToken)
 		case "/v2/users/me":
+			counts.identity.Add(1)
 			if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer "+fixtureUserToken {
 				t.Error("wrong identity token")
 				w.WriteHeader(401)

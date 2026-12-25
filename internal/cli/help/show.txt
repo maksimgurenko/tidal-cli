@@ -1,0 +1,19 @@
+Usage  tidal show REF... [OPTIONS]
+
+Inspect typed IDs (track:101, artist:7, album:31, playlist:p8) or HTTPS
+links on tidal.com or listen.tidal.com. Results follow the input order.
+Unavailable recordings keep their ID and list available same-ISRC alternatives.
+A partial result exits 6. Check issues for missing details.
+
+Options
+  --fields LIST  Comma-separated fields shared by every requested kind
+  --json         Print a structured result
+  --no-prompt    Never prompt
+  -h, --help     Show this help
+
+Examples
+  tidal show track:101 album:31
+  tidal show https://tidal.com/track/103 --fields id,title,artists,bpm
+  tidal show playlist:p7 playlist:p9 --json
+
+No playlist or collection approval needed.

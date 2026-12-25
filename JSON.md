@@ -11,7 +11,7 @@ Every row in a result has the indicated kind. Use singular resource kinds `track
 | Commands | Kind | Row fields in addition to applicable resource fields | Edit input |
 | --- | --- | --- | --- |
 | search, collection list, playlist list | Requested resource kind | Playlist list uses playlist fields | Track only |
-| show | Common resource kind or `resource` for mixed inputs | `input,resolved,reason` per argument, unresolved fields null | Track only |
+| show | Common resource kind or `resource` for mixed inputs | `input,resolved,reason` per argument, unresolved fields null. Resolved playlists include `entriesCommand` in the default output | Track only |
 | artist releases | `album` | Album fields | No |
 | album tracks, radio, mix tracks | `track` | Ordered tracks. Radio adds `stationId,seeds`, mix adds `mixId` | Yes |
 | similar, recommend | Seed resource kind for similar, `track` for recommend | `seeds` array of typed references | Track only |

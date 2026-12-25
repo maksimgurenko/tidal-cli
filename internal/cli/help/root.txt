@@ -1,0 +1,35 @@
+tidal — Find music and manage your TIDAL collection
+
+Usage  tidal COMMAND [ARGUMENTS] [OPTIONS]
+
+Explore
+  search       Find a track, artist, album or public playlist
+  suggest      Complete a search
+  show         Inspect typed IDs or TIDAL links
+  artist       Browse releases
+  album        List tracks
+  similar      Find related tracks, artists or albums
+  radio        Open track or artist radio
+  mix          Browse personal mixes
+  recommend    Combine track or playlist seeds
+  select       Build a selection from sources and constraints
+
+Organize
+  playlist     Browse, edit, clean up or refresh playlists
+  collection   Browse favorites, check membership, save or remove
+  analyze      Measure or compare playlists
+  proposal     Review, approve, reject or recover a change
+  auth         Configure the app, sign in, check access or sign out
+
+Shared options
+  --json        Return structured results without prompting
+  --no-prompt   Never ask for input at the terminal
+  -h, --help    Show help at this level
+
+Examples
+  tidal search track Run
+  tidal show track:101
+  tidal playlist --help
+  tidal help playlist add
+
+Every playlist or collection change needs a preview and explicit approval.

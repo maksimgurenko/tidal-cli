@@ -1,0 +1,15 @@
+Usage  tidal search KIND QUERY [OPTIONS]
+       tidal search track --isrc CODE [OPTIONS]
+
+  track      Compare recordings, versions and lengths
+  artist     Distinguish namesakes by ID and link
+  album      Compare editions, artists and release dates
+  playlist   Find public and editorial playlists by name
+
+Options  [--limit N] [--cursor TOKEN] or --all
+         --artist NAME (track title searches only)
+         --fields LIST  --json  --no-prompt  -h, --help
+
+Examples
+  tidal search playlist "gym techno"
+  tidal search track --help

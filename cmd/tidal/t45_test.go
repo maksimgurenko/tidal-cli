@@ -19,6 +19,11 @@ import (
 // TestT45CatalogSmoke rehearses the signed-out part of T52. The catalog
 // fixture checks the app grant, bearer, method and country on every read.
 func TestT45CatalogSmoke(t *testing.T) {
+	catalogProbes(t, "")
+}
+
+// T46 repeats the same probes using a profile signed in through the mock issuer.
+func catalogProbes(t *testing.T, signedInProfile string) {
 	const (
 		artist   = `{"type":"artists","id":"7","attributes":{"name":"Ida Vale"}}`
 		album    = `{"type":"albums","id":"31","attributes":{"title":"Daylight"}}`
@@ -55,28 +60,32 @@ func TestT45CatalogSmoke(t *testing.T) {
 			w.WriteHeader(400)
 		}
 	})
+	if signedInProfile != "" {
+		f.profile = signedInProfile
+	}
 	t.Setenv("XDG_STATE_HOME", f.profile)
 	rt, err := fixtureRuntime(f.profile, f.server.URL, f.now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rt.HTTP.CloseIdleConnections()
-	_, diag := f.run(t, 3, "search", "track", "Run")
-	if !strings.Contains(diag, "tidal auth setup --help") {
-		t.Fatal("missing setup guidance")
+	if signedInProfile == "" {
+		_, diag := f.run(t, 3, "search", "track", "Run")
+		if !strings.Contains(diag, "tidal auth setup --help") {
+			t.Fatal("missing setup guidance")
+		}
+		f.setup(t)
+		if secret, err := rt.Secrets.Get(session.AppService, "demo"); err != nil || secret != fakeAppSecret {
+			t.Fatal("missing fake keyring entry")
+		}
+		lockedRT := *rt
+		lockedRT.Secrets = locked{}
+		var out, stderr bytes.Buffer
+		exit := run(t.Context(), &lockedRT, cli.Streams{Out: &out, Err: &stderr}, strings.Fields("search track Run"))
+		if exit != 3 || out.Len() != 0 || !strings.Contains(stderr.String(), "Unlock Linux Secret Service") || strings.Contains(stderr.String(), fakeAppSecret) || strings.Contains(stderr.String(), fakeAppToken) {
+			t.Fatal("locked keyring must give safe unlock guidance")
+		}
 	}
-	f.setup(t)
-	if secret, err := rt.Secrets.Get(session.AppService, "demo"); err != nil || secret != fakeAppSecret {
-		t.Fatal("missing fake keyring entry")
-	}
-	lockedRT := *rt
-	lockedRT.Secrets = locked{}
-	var out, stderr bytes.Buffer
-	exit := run(t.Context(), &lockedRT, cli.Streams{Out: &out, Err: &stderr}, strings.Fields("search track Run"))
-	if exit != 3 || out.Len() != 0 || !strings.Contains(stderr.String(), "Unlock Linux Secret Service") || strings.Contains(stderr.String(), fakeAppSecret) || strings.Contains(stderr.String(), fakeAppToken) {
-		t.Fatal("locked keyring must give safe unlock guidance")
-	}
-
 	isrc := read{"tracks", "filter[isrc]", code, "usageRules", pair}
 	for _, tc := range []struct {
 		args, kind string

@@ -82,14 +82,14 @@ func checkFit(t *testing.T, pool []Candidate, rules Rules, want [][]music.TrackI
 
 func TestOverlap(t *testing.T) {
 	s := workout().Sections
-	checkFit(t, fixture("100", "100", "115", "115"), Rules{[]Section{s[0], s[2]}}, [][]music.TrackID{{"3", "4"}, {"1", "2"}})
+	checkFit(t, fixture("100", "100", "115", "115"), Rules{Sections: []Section{s[0], s[2]}}, [][]music.TrackID{{"3", "4"}, {"1", "2"}})
 }
 
 func TestWholeTracksAndExactBounds(t *testing.T) {
 	pool := fixture("129.99999999999999999", "145.00000000000000001", "138", "130", "145")
 	*pool[3].Track.Duration = 203 * time.Second
 	*pool[4].Track.Duration = 397 * time.Second
-	checkFit(t, pool, Rules{[]Section{{"run", 600 * time.Second, "130", "145"}}}, [][]music.TrackID{{"4", "5"}})
+	checkFit(t, pool, Rules{Sections: []Section{{"run", 600 * time.Second, "130", "145"}}}, [][]music.TrackID{{"4", "5"}})
 }
 
 func TestExactSearchFailure(t *testing.T) {
@@ -101,7 +101,7 @@ func TestExactSearchFailure(t *testing.T) {
 		for i := range bpms {
 			bpms[i] = "100"
 		}
-		got, err := Build(fixture(bpms...), Rules{[]Section{{"warm", 101 * time.Minute, "100", "115"}}})
+		got, err := Build(fixture(bpms...), Rules{Sections: []Section{{"warm", 101 * time.Minute, "100", "115"}}})
 		if err != tc.want || !reflect.DeepEqual(got, Selection{}) {
 			t.Errorf("n=%d got %+v, %v, want no result and %v", tc.n, got, err, tc.want)
 		}
@@ -118,7 +118,7 @@ func TestIncompleteFixtureRejected(t *testing.T) {
 	} {
 		pool := fixture("100", "115")
 		change(&pool[1].Track)
-		if got, err := Build(pool, Rules{workout().Sections[:1]}); err == nil || got.Sections != nil {
+		if got, err := Build(pool, Rules{Sections: workout().Sections[:1]}); err == nil || got.Sections != nil {
 			t.Errorf("accepted invalid fixture %+v", pool)
 		}
 	}

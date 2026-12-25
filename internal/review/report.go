@@ -10,6 +10,7 @@ import (
 // Progress is journal data, never part of the digested Payload. Record the
 // affected numbers as Unverified in the same commit as the in-flight marker.
 type Progress struct {
+	Attempts                              []Attempt
 	VerifiedRevision                      string
 	ApprovedAt                            time.Time
 	Bindings                              map[int]music.ItemID

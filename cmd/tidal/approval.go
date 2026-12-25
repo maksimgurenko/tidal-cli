@@ -17,7 +17,7 @@ func approval(rt *runtime, p *store.Profile) review.Approval {
 		Live: func(ctx context.Context) (review.Observation, error) {
 			// Inspect effective grants ourselves so an explicit reduction remains
 			// distinguishable from an unexplained access denial.
-			client, me, err := account(rt, p).Require(ctx)
+			client, me, sign, err := account(rt, p).ForApproval(ctx)
 			if err != nil {
 				return review.Observation{}, err
 			}
@@ -33,13 +33,16 @@ func approval(rt *runtime, p *store.Profile) review.Approval {
 				app.Transport = uncachedReads{app.Transport}
 				return tidal.Reader{Client: app, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}, nil
 			}
-			return review.Observation{AccountID: me.AccountID, Country: me.Country, Grants: me.Grants, Evidence: e}, nil
+			return review.Observation{AccountID: me.AccountID, Country: me.Country, Grants: me.Grants, Evidence: e, Writer: tidal.NewWriter(rt.BaseURL, sign)}, nil
 		}}
 }
 
 func approvalError(p review.Proposal, err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, review.ErrUnverified) {
+		return cli.Fail(8, "UNVERIFIED", "Outcome uncertain. Inspect with tidal proposal show "+cli.Quote(p.ID)+".")
 	}
 	if p.Progress.Attempted() {
 		return cli.Fail(7, "PARTIAL", "Application stopped. Inspect with tidal proposal show "+cli.Quote(p.ID)+".")

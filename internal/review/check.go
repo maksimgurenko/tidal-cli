@@ -22,6 +22,7 @@ type Observation struct {
 	Country   string
 	Grants    []string
 	Evidence  LiveEvidence
+	Writer    Writer
 }
 
 func (p Proposal) drift(field string, expected, observed any) error {
@@ -29,9 +30,9 @@ func (p Proposal) drift(field string, expected, observed any) error {
 	return ErrStale
 }
 
-func (a Approval) check(ctx context.Context, p Proposal) error {
+func (a Approval) check(ctx context.Context, p Proposal) (Writer, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	live, err := a.Live(ctx)
 	if err == nil {
@@ -40,9 +41,9 @@ func (a Approval) check(ctx context.Context, p Proposal) error {
 	var mismatch interface{ Difference() (string, any, any) }
 	if errors.As(err, &mismatch) {
 		field, want, got := mismatch.Difference()
-		return p.drift(field, want, got)
+		return nil, p.drift(field, want, got)
 	}
-	return err
+	return live.Writer, err
 }
 
 func (p Proposal) compare(ctx context.Context, live Observation) error {

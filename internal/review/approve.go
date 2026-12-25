@@ -12,6 +12,7 @@ var ErrStale = errors.New("reviewed conditions changed")
 
 type ApprovalStore interface {
 	Reports
+	RecordStep(context.Context, Proposal, string) error
 	ActiveScope(context.Context) (Scope, error)
 	CheckReports(context.Context, Scope) error
 	Claim(context.Context, Proposal, time.Time) error
@@ -101,7 +102,7 @@ func (a Approval) advance(ctx context.Context, p Proposal) (Proposal, error) {
 	}
 	p.State = "checking"
 	p.Revision++
-	err := a.check(ctx, p)
+	writer, err := a.check(ctx, p)
 	if err == nil {
 		err = ctx.Err()
 	}
@@ -113,8 +114,10 @@ func (a Approval) advance(ctx context.Context, p Proposal) (Proposal, error) {
 	case !a.Now().Before(p.Deadline):
 		state = "expired"
 		err = ErrUnusable
-	default:
+	case writer == nil: // Preflight only. The checking marker cannot authorize a later send.
 		return p, nil
+	default:
+		return a.dispatch(ctx, p, writer)
 	}
 	if saveErr := a.Store.CloseCheck(context.WithoutCancel(ctx), p, state); saveErr != nil {
 		return p, saveErr

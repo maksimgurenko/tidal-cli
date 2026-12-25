@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"time"
 
 	"tidal-cli/internal/review"
@@ -46,4 +47,29 @@ func (p *Profile) transition(ctx context.Context, r review.Proposal, old time.Ti
  WHERE id=? AND client_id=? AND account_id=? AND revision=? AND state=? AND deadline=?
  AND (client_id,account_id) IN (SELECT client_id,account_id FROM app_settings JOIN personal_session USING(id))`,
 		state, r.Deadline.Format(time.RFC3339Nano), string(raw), r.ID, r.ClientID, r.AccountID, r.Revision, r.State, old.Format(time.RFC3339Nano)))
+}
+
+// RecordStep extends the existing progress JSON atomically with each attempt.
+// Older records decode with an empty attempt history.
+func (p *Profile) RecordStep(ctx context.Context, r review.Proposal, state string) error {
+	if r.Progress == nil || len(r.Progress.Attempts) == 0 {
+		return review.ErrUnusable
+	}
+	a := r.Progress.Attempts[len(r.Progress.Attempts)-1]
+	if a.Method == "" || a.Path == "" || a.Key == "" || a.At.IsZero() || len(a.Changes) == 0 {
+		return review.ErrUnusable
+	}
+	switch {
+	case state == "in-flight" && (r.State == "checking" || r.State == "in-flight"):
+		if a.Unsent || !slices.Equal(a.Changes, r.Progress.Unverified) {
+			return review.ErrUnusable
+		}
+	case r.State == "in-flight" && (state == "stopped" || state == "expired"):
+		if !a.Unsent || len(r.Progress.Unverified) != 0 || !slices.Equal(a.Changes, r.Progress.Pending[:min(len(a.Changes), len(r.Progress.Pending))]) {
+			return review.ErrUnusable
+		}
+	default:
+		return review.ErrUnusable
+	}
+	return p.transition(ctx, r, r.Deadline, state)
 }

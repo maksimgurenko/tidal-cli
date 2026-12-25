@@ -294,3 +294,27 @@ func (s *Personal) LocalGrant(clientID string, id music.AccountID) error {
 	}
 	return nil
 }
+
+// ForApproval keeps the signer separate from the read-only client. Only
+// the approval wiring needs it. Review checks for changes in effective grants.
+func (s *Personal) ForApproval(ctx context.Context) (*http.Client, Identity, func(*http.Request, string) error, error) {
+	client, me, err := s.Require(ctx)
+	if err != nil {
+		return nil, Identity{}, nil, err
+	}
+	return client, me, client.Transport.(*personalTransport).signWrite, nil
+}
+
+// signWrite uses only the already checked session. Never refresh or contact
+// the issuer between live precondition checks and dispatch.
+func (tr *personalTransport) signWrite(r *http.Request, grant string) error {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	if r.URL.Scheme != tr.origin.Scheme || r.URL.Host != tr.origin.Host || r.Host != tr.origin.Host || r.URL.User != nil || !strings.HasPrefix(r.URL.Path, "/v2/") ||
+		(grant != "playlists.write" && grant != "collection.write") || tr.me.require([]string{grant, strings.TrimSuffix(grant, ".write") + ".read"}) != nil ||
+		tr.token == "" || !tr.s.Now().Before(tr.expiry) {
+		return ErrAccess
+	}
+	r.Header.Set("Authorization", "Bearer "+tr.token)
+	return nil
+}

@@ -48,6 +48,7 @@ type Settings struct {
 // Operation is one resolved change. For collection operations the precondition
 // is absent for save and present for unsave. The expected result is the inverse.
 type Operation struct {
+	Label                  string `json:",omitempty"` // frozen collection preview label
 	Op                     Op
 	Ref                    music.ResourceKey
 	EntryID, BeforeEntryID music.ItemID

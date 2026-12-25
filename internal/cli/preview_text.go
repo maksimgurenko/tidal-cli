@@ -33,6 +33,9 @@ func renderPreview(b *bytes.Buffer, p review.Proposal, row textRow) {
 			if c.Ref.ID != "" {
 				fmt.Fprintf(b, " %s", Quote(mediaType(c.Ref.Type)+":"+c.Ref.ID))
 			}
+			if c.Label != "" {
+				fmt.Fprintf(b, " · %s", Quote(c.Label))
+			}
 			if c.EntryID != "" {
 				fmt.Fprintf(b, " entry %s", Quote(string(c.EntryID)))
 			}
@@ -63,7 +66,12 @@ func renderPreview(b *bytes.Buffer, p review.Proposal, row textRow) {
 		}
 	}
 	for _, s := range plan.Skips {
-		fmt.Fprintf(b, "Skipped input %d · %s\n", s.Input, Quote(s.Reason))
+		fmt.Fprintf(b, "Skipped input %d", s.Input)
+		if plan.Target == edit.Collection && s.Input > 0 && s.Input <= len(p.Inputs) {
+			key := p.Inputs[s.Input-1]
+			fmt.Fprintf(b, " · %s", Quote(mediaType(key.Type)+":"+key.ID))
+		}
+		fmt.Fprintf(b, " · %s\n", Quote(s.Reason))
 	}
 	if plan.After.ID != "" || plan.Target == edit.NewPlaylist {
 		var slots []edit.Slot

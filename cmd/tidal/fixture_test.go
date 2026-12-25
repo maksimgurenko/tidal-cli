@@ -119,6 +119,7 @@ func fixtureMain(args []string) int {
 	}
 	// This is a dedicated test process. Never inherit host settings, including
 	// on manual invocations without a parent fixtureCommand.
+	writeOption := os.Getenv("FIXTURE_WRITE")
 	os.Clearenv()
 	for _, key := range []string{"HOME", "XDG_STATE_HOME"} {
 		if err := os.Setenv(key, profile); err != nil {
@@ -130,5 +131,6 @@ func fixtureMain(args []string) int {
 		return 1
 	}
 	defer rt.HTTP.CloseIdleConnections()
+	configureWriteFixture(rt, writeOption)
 	return process(rt, args)
 }

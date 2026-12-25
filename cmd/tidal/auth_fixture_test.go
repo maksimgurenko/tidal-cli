@@ -79,6 +79,8 @@ const fixtureUserToken = "synthetic-personal-token"
 // the API handler for reads after renewal and users/me.
 func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runtime {
 	t.Helper()
+	var ledger wireLedger
+	ready := make(chan struct{})
 	rt := setupRuntime(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -112,9 +114,19 @@ func personalFixture(t *testing.T, api http.HandlerFunc, scopes ...string) *runt
 			}
 			fmt.Fprint(w, `{"data":{"type":"users","id":"u1","attributes":{"country":"MX","username":"Demo"}}}`)
 		default:
+			if r.Method != "GET" {
+				<-ready
+				if err := ledger.check(r); err != nil {
+					t.Error(err)
+					w.WriteHeader(400)
+					return
+				}
+			}
 			api(w, r)
 		}
 	})
+	ledger.profile = rt.Profile
+	close(ready)
 	fixtureApp(t, rt)
 	p, err := store.Open(t.Context())
 	if err != nil {

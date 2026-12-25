@@ -31,7 +31,7 @@ func (g Gates) Check(in Input) error {
 	}
 	if strings.HasPrefix(in.Path, "playlist ") || strings.HasPrefix(in.Path, "analyze ") {
 		switch in.Path {
-		case "playlist list", "playlist find", "playlist create":
+		case "playlist list", "playlist find":
 		default:
 			if in.Path != "playlist entries" {
 				if err := g.Require("playlist entries"); err != nil {
@@ -43,10 +43,12 @@ func (g Gates) Check(in Input) error {
 				targets = in.Args
 			}
 			if strings.HasPrefix(in.Value("to"), "name:") {
-				return g.Require("playlist list")
+				if err := g.Require("playlist list"); err != nil {
+					return err
+				}
 			}
 			for _, arg := range targets {
-				if strings.HasPrefix(arg, "name:") {
+				if in.Path != "playlist create" && strings.HasPrefix(arg, "name:") {
 					if err := g.Require("playlist list"); err != nil {
 						return err
 					}
@@ -85,7 +87,17 @@ func (g Gates) Check(in Input) error {
 		}
 		return g.Require("similar")
 	case "playlist refresh":
-		return g.Require("recommend", "similar")
+		return g.Require("recommend", "similar", "show")
+	case "playlist add", "playlist rotate", "playlist copy", "playlist replace", "playlist duplicate", "playlist merge":
+		return g.Require("show")
+	case "playlist create":
+		if len(in.Args) > 1 || in.Has("stdin") {
+			return g.Require("show")
+		}
+	case "playlist delete":
+		return g.Require("playlist list")
+	case "collection save", "collection remove":
+		return g.Require("collection list", "collection check", "show")
 	case "playlist find":
 		return g.Require("playlist list", "playlist entries")
 	case "analyze alternatives":

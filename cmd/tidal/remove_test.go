@@ -26,11 +26,11 @@ const removeA = `{"data":[{"id":"A","type":"tracks","meta":{"itemId":"a2"}}]}`
 // what becomes visible after DELETE independently of the submitted payload.
 type removalServer struct {
 	sync.Mutex
-	items, after []removalItem
-	lost         bool
-	expected     string
-	sent         review.Request
-	lastPages    int
+	items, after                 []removalItem
+	lost, swapPageOne, swapAfter bool
+	expected                     string
+	sent                         review.Request
+	lastPages                    int
 }
 
 func (s *removalServer) set(items []removalItem, expected string) {
@@ -67,6 +67,11 @@ func (s *removalServer) fixture(t *testing.T) catalogFixture {
 					next = `,"links":{"next":"?page[cursor]=two"}`
 				}
 			case "two":
+				if s.swapPageOne {
+					s.swapPageOne = false
+					s.items = slices.Clone(items)
+					s.items[0], s.items[1] = s.items[1], s.items[0]
+				}
 				items = items[2:]
 			default:
 				t.Error(r.URL)
@@ -83,7 +88,11 @@ func (s *removalServer) fixture(t *testing.T) catalogFixture {
 				if item.track == "103" {
 					title = "Drift"
 				}
-				included = append(included, fmt.Sprintf(`{"type":"tracks","id":%q,"attributes":{"title":%q,"duration":"PT4M"}}`, item.track, title))
+				isrc := "USABC2400001"
+				if item.track == "B" {
+					isrc = "USABC2400002"
+				}
+				included = append(included, fmt.Sprintf(`{"type":"tracks","id":%q,"attributes":{"title":%q,"isrc":%q,"duration":"PT4M"}}`, item.track, title, isrc))
 			}
 			fmt.Fprintf(w, `{"data":[%s],"included":[%s]%s}`, strings.Join(data, ","), strings.Join(included, ","), next)
 		case "DELETE /v2/playlists/p7/relationships/items":
@@ -100,6 +109,7 @@ func (s *removalServer) fixture(t *testing.T) catalogFixture {
 				panic(http.ErrAbortHandler)
 			}
 			s.items = s.after
+			s.swapPageOne = s.swapAfter
 			fmt.Fprint(w, `{"data":[]}`)
 		default:
 			t.Error(r.Method, r.URL)

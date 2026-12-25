@@ -95,6 +95,23 @@ var commands = map[edit.Op]string{
 	edit.OpSave: "collection save", edit.OpUnsave: "collection remove",
 }
 
+// Readback needs only the service used to verify the attempted operation.
+// A build may have withdrawn permission to send while retaining that reader.
+func (g Policy) readback(op edit.Op) error {
+	if g.Require == nil {
+		return ErrUnusable
+	}
+	switch op {
+	case edit.OpSave, edit.OpUnsave:
+		return g.Require("collection list", "collection check")
+	case edit.OpDelete:
+		return g.Require("playlist list")
+	case edit.OpCreate, edit.OpAdd, edit.OpEdit, edit.OpRemove, edit.OpMove:
+		return g.Require("playlist entries")
+	}
+	return ErrUnusable
+}
+
 // Check applies the current build's gates to the original request boundaries.
 func (g Policy) Check(command string, p edit.PlanResult) error {
 	if g.Require == nil || g.MaxEntries <= 0 || g.MaxRequests <= 0 || command == "" {
@@ -103,7 +120,20 @@ func (g Policy) Check(command string, p edit.PlanResult) error {
 	if err := g.Require(command); err != nil {
 		return err
 	}
+	if p.Target == edit.Playlist {
+		if err := g.Require("playlist entries"); err != nil {
+			return err
+		}
+	}
 	for _, c := range p.Changes {
+		if err := g.readback(c.Op); err != nil {
+			return err
+		}
+		if c.Op == edit.OpAdd {
+			if err := g.Require("show"); err != nil {
+				return err
+			}
+		}
 		if commands[c.Op] == "" {
 			return ErrUnusable
 		}

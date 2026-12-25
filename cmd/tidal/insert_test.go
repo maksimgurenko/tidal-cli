@@ -23,6 +23,7 @@ type insertFixture struct {
 	entries                 []string
 	writes                  []string
 	lost, deny, offline     bool
+	omitLast                bool
 }
 
 func newInsertFixture(t *testing.T) *insertFixture {
@@ -110,6 +111,12 @@ func newInsertFixtureWithSources(t *testing.T, source func(http.ResponseWriter, 
 					t.Error(d)
 				}
 				added = append(added, fmt.Sprintf(`{"type":"tracks","id":%q,"meta":{"itemId":"e%d"}}`, d.ID, len(f.entries)+i+1))
+			}
+			if f.omitLast {
+				added = added[:len(added)-1]
+				f.entries = slices.Insert(f.entries, pos, added...)
+				fmt.Fprintf(w, `{"data":[%s],"meta":{"skipped":[{"id":%q,"type":"tracks","reason":"NOT_FOUND"}]}}`, strings.Join(added, ","), req.Data[len(added)].ID)
+				return
 			}
 			f.entries = slices.Insert(f.entries, pos, added...)
 			if f.lost {

@@ -87,7 +87,7 @@ func TestK09J03DecisionSmoke(t *testing.T) {
 }
 
 func TestJ03J04K15K16Prompt(t *testing.T) {
-	for _, choice := range []string{"enter", "EOF", "prefix", "space", "yes", "reject", "other process", "interrupt", "approve"} {
+	for _, choice := range []string{"enter", "EOF", "prefix", "space", "yes", "reject", "other process", "logout", "interrupt", "approve"} {
 		t.Run(choice, func(t *testing.T) {
 			_, f, writes := decisionFixture(t, nil)
 			master, tty := terminals(t)
@@ -139,6 +139,10 @@ func TestJ03J04K15K16Prompt(t *testing.T) {
 				f.run(t, 0, "proposal", "reject", id)
 				exit = 4
 				pending = false
+			case "logout":
+				f.run(t, 0, "auth", "logout")
+				exit = 3
+				pending = false
 			case "interrupt":
 				if err := cmd.Process.Signal(os.Interrupt); err != nil {
 					t.Fatal(err)
@@ -155,6 +159,10 @@ func TestJ03J04K15K16Prompt(t *testing.T) {
 			cmd.Wait()
 			if cmd.ProcessState.ExitCode() != exit || writes.Load() != send {
 				t.Fatal(cmd.ProcessState, writes.Load())
+			}
+			if choice == "logout" {
+				f.run(t, 4, "proposal", "show", id)
+				return
 			}
 			rows, _ = f.run(t, 0, "proposal", "list")
 			if strings.Contains(rows, id) != pending {

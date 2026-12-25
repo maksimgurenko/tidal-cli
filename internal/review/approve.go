@@ -52,7 +52,11 @@ func Retry(ctx context.Context, a Approval, id string) (Proposal, error) {
 	case "recoverable":
 		return a.advance(ctx, p)
 	case "unverified":
-		if p.MissingCreationID() || a.authorize(p) != nil {
+		if p.Progress == nil || !p.Progress.Valid(len(p.Plan.Changes)) || len(p.Progress.Unverified) == 0 || p.MissingCreationID() {
+			return p, ErrUnverified
+		}
+		attempted := p.Plan.Changes[p.Progress.Unverified[0]-1]
+		if a.Policy.readback(attempted.Op) != nil || a.Local(p.Scope) != nil {
 			return p, ErrUnverified
 		}
 		return a.reconcile(ctx, p)
@@ -78,11 +82,6 @@ func (a Approval) lookup(ctx context.Context, id string) (Proposal, error) {
 func (a Approval) authorize(p Proposal) error {
 	if err := a.Policy.Check(p.Command, p.Plan); err != nil {
 		return err
-	}
-	if p.Plan.Target == edit.Playlist {
-		if err := a.Policy.Require("playlist entries"); err != nil {
-			return err
-		}
 	}
 	return a.Local(p.Scope)
 }

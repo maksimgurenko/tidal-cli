@@ -37,6 +37,9 @@ func (w writer) Prepare(id music.PlaylistID, changes []edit.Change) (review.Prep
 	if w.signer == nil || len(changes) == 0 || len(changes) > edit.MaxBatch {
 		return nil, review.ErrUnusable
 	}
+	if (changes[0].Op == edit.OpSave || changes[0].Op == edit.OpUnsave) && id == "" && len(changes) == 1 {
+		return w.prepareFavorite(changes[0])
+	}
 	if changes[0].Op == edit.OpCreate && id == "" && len(changes) == 1 {
 		return w.prepareCreate(changes[0].Settings)
 	}
@@ -88,7 +91,11 @@ func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (review
 	r.Header.Set("Content-Type", "application/vnd.api+json")
 	r.Header.Set("Accept", "application/vnd.api+json")
 	r.Header.Set("Idempotency-Key", p.wire.Key)
-	if err := p.signer(r, "playlists.write"); err != nil {
+	grant := "playlists.write"
+	if strings.HasPrefix(p.wire.Path, "/v2/userCollection") {
+		grant = "collection.write"
+	}
+	if err := p.signer(r, grant); err != nil {
 		return review.Response{}, err
 	}
 	// A fresh, direct HTTP/1.1 connection has no stale pooled connection
@@ -109,7 +116,7 @@ func (p *prepared) Send(ctx context.Context, step review.AuthorizedStep) (review
 	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusTooManyRequests:
 		reply.Refused = true
 	}
-	if p.wire.Method == http.MethodPost && strings.HasPrefix(p.wire.Path, "/v2/playlists") {
+	if p.wire.Method == http.MethodPost {
 		return playlistReply(p.wire.Path, res.Body, reply)
 	}
 	return reply, nil

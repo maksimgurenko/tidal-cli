@@ -160,6 +160,8 @@ var migrations = []string{
 		country TEXT NOT NULL CHECK(length(country) = 2),
 		grants TEXT NOT NULL CHECK(grants <> '')
 	) STRICT`,
+	proposalSchema,
+	rulesMigration,
 }
 
 func (p *Profile) migrate(ctx context.Context, steps []string) error {

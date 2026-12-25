@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"tidal-cli/internal/library"
 )
 
 type Streams struct {
@@ -20,10 +22,11 @@ type Streams struct {
 
 // Input retains exact argument spelling and repeat order. Option names omit "--".
 type Input struct {
-	Path    string
-	Args    []string
-	Options map[string][]string
-	Streams Streams
+	Path             string
+	Args             []string
+	Options          map[string][]string
+	SelectionSources []library.SelectionSource
+	Streams          Streams
 }
 
 func (i Input) Has(key string) bool { return len(i.Options[key]) > 0 }

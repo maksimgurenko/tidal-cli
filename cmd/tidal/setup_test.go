@@ -57,8 +57,25 @@ func terminals(t *testing.T) (*os.File, *os.File) {
 
 func readTerminal(t *testing.T, f *os.File) string {
 	t.Helper()
-	if n, err := unix.Poll([]unix.PollFd{{Fd: int32(f.Fd()), Events: unix.POLLIN}}, 3000); err != nil || n == 0 {
-		t.Fatal("terminal timeout")
+	fds := []unix.PollFd{{Fd: int32(f.Fd()), Events: unix.POLLIN}}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			t.Fatal("terminal timeout")
+		}
+		timeout := unix.NsecToTimespec(remaining.Nanoseconds())
+		n, err := unix.Ppoll(fds, &timeout, nil)
+		if err == unix.EINTR {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("terminal poll: %v", err)
+		}
+		if n == 0 {
+			t.Fatal("terminal timeout")
+		}
+		break
 	}
 	buf := make([]byte, 4096)
 	n, err := f.Read(buf)

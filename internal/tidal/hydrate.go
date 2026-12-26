@@ -197,12 +197,16 @@ func (index included) hydrate(row object, country string, now time.Time) library
 				t.ReleaseDate = album.ReleaseDate
 			}
 		}
-		rules, _ := detail.Relationships["usageRules"].objects()
-		t.Availability = index.availability(rules, country, now)
+		rel := detail.Relationships["usageRules"]
+		if rules, err := rel.objects(); err == nil && rel.Links.Next == "" {
+			t.Availability = index.availability(rules, country, now)
+		}
 		res.Track = t
 	}
 	return res
 }
+
+var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 
 func (index included) availability(rules []object, country string, now time.Time) music.Availability {
 	result := music.UnknownAvailability
@@ -210,7 +214,11 @@ func (index included) availability(rules []object, country string, now time.Time
 		if rule.Type != "usageRules" || country == "" {
 			return music.UnknownAvailability
 		}
-		a := index[rule.ResourceKey].Attributes
+		includedRule, ok := index[rule.ResourceKey]
+		a := includedRule.Attributes
+		if !ok || !countryCode.MatchString(a.CountryCode) {
+			return music.UnknownAvailability
+		}
 		if a.CountryCode != country {
 			continue
 		}

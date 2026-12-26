@@ -7,6 +7,7 @@ import (
 	"tidal-cli/internal/cli"
 	"tidal-cli/internal/review"
 	"tidal-cli/internal/store"
+	"tidal-cli/internal/tidal"
 )
 
 func init() {
@@ -34,7 +35,12 @@ func applyProposal(ctx context.Context, rt *runtime, in cli.Input, id string, ac
 		}
 		return cause
 	}
-	if deliveryErr := in.Deliver(cli.ApplicationResult(p)); deliveryErr != nil {
+	result := cli.ApplicationResult(p)
+	var rate tidal.RateLimitError
+	if result.Diagnostic != nil && errors.As(err, &rate) {
+		result.Diagnostic.Message += " " + rate.Error()
+	}
+	if deliveryErr := in.Deliver(result); deliveryErr != nil {
 		return deliveryErr
 	}
 	if err != nil {

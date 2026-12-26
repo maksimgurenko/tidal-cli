@@ -155,7 +155,7 @@ func (p Proposal) canAdvance() bool {
 		}
 		for ; next <= r.Last; next++ {
 			c := p.Plan.Changes[next-1]
-			if c.Number != next || c.Request != i+1 {
+			if c.Number != next || c.Request != i+1 || !c.Valid() {
 				return false
 			}
 		}

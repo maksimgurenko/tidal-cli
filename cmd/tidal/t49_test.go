@@ -100,7 +100,11 @@ func TestT49E18J09J12Smoke(t *testing.T) {
 		tracks = append(tracks, e.track)
 	}
 	start := itemOrder(rotated49(0))
+	beforeAdd := counts49(f)
 	add := f.preview(t, "add p7 "+strings.Join(tracks, " "), strings.TrimSpace(strings.Repeat("add ", 100)), start)
+	if got := counts49(f).since(beforeAdd); got.app != 1 || got.reads != 204 || got.writes != 0 {
+		t.Fatalf("unexpected add preview traffic %+v", got)
+	}
 	f.verify(t, add, "approve "+add.ID, start)
 	for _, tc := range []struct{ cmd, want string }{
 		{move49(26), "26 mutation requests (limit 25)"},

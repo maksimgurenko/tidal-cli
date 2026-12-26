@@ -91,6 +91,13 @@ func (p Proposal) compare(ctx context.Context, live Observation) error {
 			if err := p.comparePlaylist(want, got); err != nil {
 				return err
 			}
+			switch p.Command {
+			case "playlist sort", "playlist shuffle", "playlist refresh", "playlist rotate":
+				expected, observed := edit.TrackPositions(want), edit.TrackPositions(got)
+				if !slices.Equal(expected, observed) {
+					return p.drift("eligibleTrackPositions", expected, observed)
+				}
+			}
 		}
 	default:
 		return ErrEvidence

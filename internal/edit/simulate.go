@@ -61,9 +61,12 @@ func indexEntries(s music.Snapshot) (map[music.ItemID]int, error) {
 	return seen, nil
 }
 
-// Check required fields and reject unrelated payload fields so no intent
-// can be silently ignored during simulation.
-func (o Operation) valid() bool {
+// Valid checks static request constraints during planning and before
+// dispatch of a stored plan, including plans from earlier versions.
+func (o Operation) Valid() bool {
+	if len([]rune(o.EntryID)) > 36 || len([]rune(o.BeforeEntryID)) > 36 {
+		return false
+	}
 	allowed := Operation{Op: o.Op}
 	switch o.Op {
 	case OpCreate, OpEdit:
@@ -88,7 +91,7 @@ func (o Operation) valid() bool {
 		allowed.KeepDuplicates, allowed.Separate = o.KeepDuplicates, o.Separate
 		allowed.BeforeEntryID = o.BeforeEntryID
 	case OpMove, OpRemove:
-		if o.EntryID == "" || o.Ref.Type == "" {
+		if o.EntryID == "" || o.EntryID == o.BeforeEntryID || o.Ref.Type != music.Tracks && o.Ref.Type != music.Videos {
 			return false
 		}
 		allowed.EntryID, allowed.Ref = o.EntryID, o.Ref
@@ -104,7 +107,7 @@ func (o Operation) valid() bool {
 }
 
 func apply(s *music.Snapshot, slots []Slot, o Operation, n int) ([]Slot, error) {
-	if !o.valid() {
+	if !o.Valid() {
 		return nil, fmt.Errorf("invalid operation or fields for %q", o.Op)
 	}
 	switch o.Op {

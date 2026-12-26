@@ -278,14 +278,10 @@ func (i Input) validateArgs() error {
 		if n > 0 && !validID(a[0]) {
 			return invalid
 		}
-	case "show", "collection check", "collection save", "collection remove":
-		min, max, accepted = 1, -1, kinds
-	case "similar":
-		min, max, accepted = 1, 1, "track|artist|album"
-	case "radio":
-		min, max, accepted = 1, 1, "track|artist"
-	case "recommend":
-		min, max, accepted = 1, -1, "track|playlist"
+	case "show", "collection check", "collection save", "collection remove", "recommend":
+		min, max, accepted = 1, -1, referenceKinds(i.Path)
+	case "similar", "radio":
+		min, max, accepted = 1, 1, referenceKinds(i.Path)
 	case "collection list":
 		min, max = 1, 1
 		if n > 0 && !oneOf(a[0], kinds) {

@@ -81,8 +81,9 @@ func TestI08J06RotateSmoke(t *testing.T) {
 		post = `{"data":[{"id":"103","type":"tracks"}],"meta":{"onDuplicates":"FAIL"}}`
 		del  = `{"data":[{"id":"102","type":"tracks","meta":{"itemId":"b"}}]}`
 	)
-	for _, lost := range []bool{false, true} {
-		t.Run(fmt.Sprint("lost=", lost), func(t *testing.T) {
+	for _, mode := range []string{"success", "lost", "blocked before approval", "blocked after addition", "rate after addition"} {
+		t.Run(mode, func(t *testing.T) {
+			lost := mode == "lost"
 			var mu sync.Mutex
 			items := []string{a, b}
 			var sent []review.Request
@@ -99,6 +100,14 @@ func TestI08J06RotateSmoke(t *testing.T) {
 					if lost && len(sent) > 0 {
 						w.WriteHeader(503)
 						return
+					}
+					if len(sent) == 1 && reads >= 2 && mode == "rate after addition" {
+						w.Header().Set("Retry-After", "43")
+						w.WriteHeader(429)
+						return
+					}
+					if mode == "blocked before approval" && reads >= 2 || mode == "blocked after addition" && len(sent) == 1 && reads >= 2 {
+						items[1] = strings.Replace(b, `"itemId":"b"`, `"itemId":"b","accessLimitation":"BLOCKED"`, 1)
 					}
 					reads++
 					fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(items, ","))
@@ -140,6 +149,28 @@ func TestI08J06RotateSmoke(t *testing.T) {
 			}
 			mu.Unlock()
 			id := row["id"].(string)
+			if mode == "blocked before approval" {
+				_, diag := f.run(t, 5, "proposal", "approve", id, "--json")
+				mu.Lock()
+				defer mu.Unlock()
+				if !strings.Contains(diag, "eligibleTrackPositions") || len(sent) != 0 {
+					t.Fatal(diag, sent)
+				}
+				return
+			}
+			if mode == "blocked after addition" || mode == "rate after addition" {
+				cmd := fixtureCommand(t, f.profile, f.server, f.now, "proposal", "approve", id, "--json")
+				result, err := cmd.CombinedOutput()
+				mu.Lock()
+				defer mu.Unlock()
+				if err == nil || cmd.ProcessState.ExitCode() != 7 || len(sent) != 1 || sent[0].Method != "POST" || !strings.Contains(string(result), `"verified":[1]`) {
+					t.Fatal(err, string(result), sent)
+				}
+				if mode == "rate after addition" && !strings.Contains(string(result), "43 seconds before a manual retry") {
+					t.Fatal(string(result))
+				}
+				return
+			}
 			if lost {
 				cmd := fixtureCommand(t, f.profile, f.server, f.now, "proposal", "approve", id, "--json")
 				result, err := cmd.Output()

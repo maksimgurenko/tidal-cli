@@ -30,10 +30,18 @@ func (p *Profile) Session(ctx context.Context) (id, country string, grants []str
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", nil, nil
 	}
+	if scopes == "-" {
+		scopes = ""
+	}
 	return id, country, strings.Fields(scopes), storageError(err)
 }
 
 func (p *Profile) SaveSession(ctx context.Context, id, country string, grants []string) error {
+	// The existing schema requires a nonempty string even after all
+	// known grants have been withdrawn during a token rotation.
+	if len(grants) == 0 {
+		grants = []string{"-"}
+	}
 	_, err := p.db.ExecContext(ctx, `INSERT INTO personal_session VALUES(1,?,?,?)
  ON CONFLICT(id) DO UPDATE SET account_id=excluded.account_id,country=excluded.country,grants=excluded.grants`, id, country, strings.Join(grants, " "))
 	return storageError(err)

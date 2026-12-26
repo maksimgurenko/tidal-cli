@@ -33,6 +33,7 @@ func TestE02E03E15E16Smoke(t *testing.T) {
 		{"clear", []string{"clear", "p7"}, "DELETE", entries, items, "UNLISTED", "Old", 0, "verified"},
 		{"delete", []string{"delete", "p7"}, "DELETE", target, "", "", "", 0, "verified"},
 		{"denied", []string{"delete", "p7"}, "DELETE", target, "", "", "", 7, "failed"},
+		{"rate limited", []string{"delete", "p7"}, "DELETE", target, "", "", "", 8, "unverified"},
 		{"lost page", []string{"delete", "p7"}, "DELETE", target, "", "", "", 8, "unverified"},
 		{"ownership list drift", []string{"delete", "p7"}, "DELETE", target, "", "", "", 8, "unverified"},
 		{"still present", []string{"delete", "p7"}, "DELETE", target, "", "", "", 8, "unverified"},
@@ -89,6 +90,11 @@ func TestE02E03E15E16Smoke(t *testing.T) {
 						t.Error(r.URL)
 					}
 					if r.URL.Query().Get("page[cursor]") == "two" {
+						if tc.name == "rate limited" {
+							w.Header().Set("Retry-After", "41")
+							w.WriteHeader(429)
+							return
+						}
 						if tc.name == "lost page" && owned.Load() == 2 {
 							w.WriteHeader(404)
 							return
@@ -133,6 +139,9 @@ func TestE02E03E15E16Smoke(t *testing.T) {
 			if code != tc.exit || sends.Load() != 1 || json.Unmarshal(out.Bytes(), &result) != nil || result.Status != tc.status {
 				t.Fatal(code, out.String(), diag.String())
 			}
+			if tc.name == "rate limited" && (!strings.Contains(diag.String(), "41 seconds before a manual retry") || !strings.Contains(diag.String(), "proposal show") || readbacks.Load() != 2) {
+				t.Fatal(diag.String(), readbacks.Load())
+			}
 			if tc.exit == 0 && (readbacks.Load() != 4 || (tc.name == "delete") != (owned.Load() == 2)) {
 				t.Fatal("unexpected readback", readbacks.Load(), owned.Load())
 			}
@@ -145,7 +154,7 @@ func TestE15E16PreviewGuards(t *testing.T) {
 		name, command, id string
 		exit              int
 	}{
-		{"ambiguous", "delete", "name:Gym", 4}, {"foreign", "delete", "p7", 3}, {"identity", "clear", "p7", 4}, {"empty", "clear", "p7", 0}, {"unchanged", "edit", "p7", 0}, {"missing", "edit", "p7", 2},
+		{"oversized item", "clear", "p7", 4}, {"ambiguous", "delete", "name:Gym", 4}, {"foreign", "delete", "p7", 3}, {"identity", "clear", "p7", 4}, {"empty", "clear", "p7", 0}, {"unchanged", "edit", "p7", 0}, {"missing", "edit", "p7", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rt := personalFixture(t, func(w http.ResponseWriter, r *http.Request) {
@@ -164,6 +173,18 @@ func TestE15E16PreviewGuards(t *testing.T) {
 					}
 					fmt.Fprintf(w, `{"data":{"id":"p7","type":"playlists","attributes":{"name":"Gym","accessType":"PUBLIC"},"relationships":{"owners":{"data":[{"id":%q,"type":"users"}]}}}}`, owner)
 				case "/v2/playlists/p7/relationships/items":
+					if tc.name == "oversized item" {
+						var items []string
+						for i := 1; i <= 51; i++ {
+							id := fmt.Sprint(i)
+							if i == 51 {
+								id = strings.Repeat("x", 37)
+							}
+							items = append(items, fmt.Sprintf(`{"id":"101","type":"tracks","meta":{"itemId":%q}}`, id))
+						}
+						fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(items, ","))
+						return
+					}
 					if tc.name == "identity" {
 						fmt.Fprint(w, `{"data":[{"id":"101","type":"tracks"}]}`)
 						return

@@ -355,3 +355,64 @@ func TestK02ReducedGrantPersists(t *testing.T) {
 		}
 	}
 }
+
+func TestRotationBeforeFailedIdentity(t *testing.T) {
+	for _, scope := range []string{"user.read playlists.read collection.write", "playlists.read", ""} {
+		t.Run(scope, func(t *testing.T) {
+			var refresh atomic.Int32
+			rt := setupRuntime(t, func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/v1/oauth2/token":
+					if refresh.Add(1) == 1 {
+						fmt.Fprintf(w, `{"access_token":"synthetic-access","refresh_token":"synthetic-new","expires_in":3600,"scope":%q}`, scope)
+					} else {
+						if r.FormValue("refresh_token") != "synthetic-new" {
+							t.Error("rotation lost")
+						}
+						fmt.Fprint(w, `{"access_token":"synthetic-access","expires_in":3600}`)
+					}
+				case "/v2/users/me":
+					if refresh.Load() == 1 {
+						w.WriteHeader(503)
+						return
+					}
+					fmt.Fprint(w, `{"data":{"type":"users","id":"u1","attributes":{"country":"MX","username":"Demo"}}}`)
+				default:
+					t.Error("unexpected request")
+				}
+			})
+			fixtureApp(t, rt)
+			ctx := t.Context()
+			p, err := store.Open(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer p.Close()
+			if err := p.SaveSession(ctx, "u1", "MX", []string{"user.read", "playlists.read", "playlists.write"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := rt.Secrets.Set(session.UserService("demo"), "u1", "synthetic-old"); err != nil {
+				t.Fatal(err)
+			}
+			user := account(rt, p)
+			if _, _, _, err := user.ForApproval(ctx); err == nil {
+				t.Fatal("identity accepted")
+			}
+			_, me, sign, err := user.ForApproval(ctx)
+			if !strings.Contains(scope, "user.read") {
+				if !errors.Is(err, session.ErrAccess) || sign != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err != nil || strings.Join(me.Grants, " ") != "user.read playlists.read" {
+				t.Fatal(me, err)
+			}
+			req, _ := http.NewRequest("DELETE", rt.BaseURL+"/v2/playlists/p7", nil)
+			if !errors.Is(sign(req, "playlists.write"), session.ErrAccess) || req.Header.Get("Authorization") != "" {
+				t.Fatal("signed after grant loss")
+			}
+		})
+	}
+}

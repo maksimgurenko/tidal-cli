@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"tidal-cli/internal/library"
 	"tidal-cli/internal/music"
@@ -16,17 +17,23 @@ func (r Ref) ResourceKey() music.ResourceKey {
 
 var simpleID = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
 
+func playlistArgument(id string) string {
+	if !validID(id) || strings.IndexFunc(id, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+		return "playlist:ID"
+	}
+	if !simpleID.MatchString(id) {
+		id = "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
+	}
+	return "playlist:" + id
+}
+
 func showRow(input string, ref Ref, r library.Resource, reason string) Row {
 	resolved := r.Key.ID != ""
 	var row Row
 	if resolved {
 		row = ResourceRow(r)
 		if ref.Kind == "playlist" {
-			id := ref.ID
-			if !simpleID.MatchString(id) {
-				id = "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
-			}
-			row["entriesCommand"] = "tidal playlist entries playlist:" + id
+			row["entriesCommand"] = "tidal playlist entries " + playlistArgument(ref.ID)
 		}
 	} else {
 		row = Row{}

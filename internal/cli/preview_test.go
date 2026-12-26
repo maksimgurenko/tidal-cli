@@ -88,3 +88,20 @@ func TestJ02DeletionAndMembership(t *testing.T) {
 		}
 	}
 }
+
+func TestJ10ReadOnlyHint(t *testing.T) {
+	for input, want := range map[string]string{
+		"https://tidal.com/playlist/%24LANG": "playlist:'$LANG'",
+		"playlist:-x":                        "playlist:-x",
+		"playlist:a'b":                       `playlist:'a'\''b'`,
+	} {
+		ref, err := ParseRef(input, "playlist")
+		if err != nil {
+			t.Fatal(err)
+		}
+		hint := PreviewError(review.ErrReadOnly, ref.ID).Error()
+		if !strings.Contains(hint, "tidal playlist duplicate "+want+" --name") {
+			t.Fatal(hint)
+		}
+	}
+}

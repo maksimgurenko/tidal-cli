@@ -85,6 +85,7 @@ type continuation struct {
 	Offset, Before int
 	Revision       string
 	PageHash       string
+	Seen           []string `json:",omitempty"` // Short link digests for fully consumed pages only.
 	Digest         string
 }
 
@@ -133,17 +134,26 @@ func Read(ctx context.Context, r Reader, q Query, opt Options) (out Result, err 
 			}
 		}
 	}()
-	seen := map[string]bool{}
+	seen := make(map[string]bool, len(c.Seen))
+	for _, id := range c.Seen {
+		seen[id] = true
+	}
+	pageID := func(link string) string { return digest([]byte(link))[:16] }
 	for {
 		if err = ctx.Err(); err != nil {
 			return out, err
 		}
-		seen[c.Link] = true
+
 		p, e := r.ReadPage(ctx, q, c.Link)
 		if e != nil {
 			return out, e
 		}
 		if c.Offset > 0 && (c.Offset >= len(p.Rows) || digest(encode(p.Rows)) != c.PageHash) {
+			if p.NextError != nil {
+				// A recomputed partial directory cannot validate an old offset.
+				resume = false
+				return out, p.NextError
+			}
 			return out, ErrPage
 		}
 		if c.Revision != "" && c.Revision != p.Revision {
@@ -159,6 +169,9 @@ func Read(ctx context.Context, r Reader, q Query, opt Options) (out Result, err 
 				out.Rows = append(out.Rows, row)
 			}
 			if !opt.All && len(out.Rows) == opt.Limit && i+1 < len(p.Rows) {
+				if p.NextError != nil {
+					return out, p.NextError
+				}
 				c.Offset = i + 1
 				c.PageHash = digest(encode(p.Rows))
 				out.Next = c.token(binding)
@@ -173,7 +186,12 @@ func Read(ctx context.Context, r Reader, q Query, opt Options) (out Result, err 
 			out.Complete = true
 			return out, nil
 		}
-		if seen[p.Next] {
+		id := pageID(c.Link)
+		seen[id] = true
+		if !opt.All {
+			c.Seen = append(c.Seen, id)
+		}
+		if seen[pageID(p.Next)] {
 			return out, ErrLoop
 		}
 		resume = true

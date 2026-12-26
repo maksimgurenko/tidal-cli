@@ -49,6 +49,7 @@ func (d mixDirectory) ReadPage(ctx context.Context, q Query, link string) (Page,
 			p.Next = m.kind + "|" + p.Next
 		} else if q.Filter == "" && i+1 < len(mixKinds) {
 			p.Next = mixKinds[i+1].kind + "|"
+			p.NextSource = true
 		}
 		return p, nil
 	}

@@ -45,6 +45,11 @@ func directoryFixture(t *testing.T, broken string) http.HandlerFunc {
 			if q.Get("collectionView") != "FLAT" {
 				t.Error(r.URL)
 			}
+			if broken == "saved rate" {
+				w.Header().Set("Retry-After", "37")
+				w.WriteHeader(429)
+				return
+			}
 			if broken == "denied" {
 				w.WriteHeader(403)
 				return
@@ -252,5 +257,13 @@ func TestK08K16UnlockBeforePersonalOutput(t *testing.T) {
 				t.Fatalf("exit %d %s", got, diag.String())
 			}
 		})
+	}
+}
+
+func TestIncompleteDirectorySlice(t *testing.T) {
+	rt := personalFixture(t, directoryFixture(t, "saved rate"), "playlists.read", "collection.read")
+	page, output := directoryRun(t, rt, 6, "playlist", "list", "--limit", "1", "--json")
+	if page.Status != "incomplete" || len(page.Data) != 1 || page.Data[0]["id"] != "p7" || len(page.Issues) != 1 || page.Page.Next != nil || page.Page.Complete || !strings.Contains(output, "error[RATE_LIMIT]") || !strings.Contains(output, "37 seconds before a manual retry") {
+		t.Fatal(output)
 	}
 }

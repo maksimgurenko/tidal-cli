@@ -53,3 +53,34 @@ func TestC07MixDirectoryType(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMixRevisionsAreScopedToKind(t *testing.T) {
+	changed := false
+	r := mixStub{page: func(q Query, link string) (Page, error) {
+		p := Page{Revision: q.Path, Rows: []Resource{{Key: music.ResourceKey{Type: music.Playlists, ID: q.Path + link}}}}
+		if q.Path == "/v2/userDailyMixes/me/relationships/items" {
+			if link == "" {
+				p.Next = "more"
+			} else if changed {
+				p.Revision = "changed"
+			}
+		}
+		return p, nil
+	}}
+	first, err := ListMixes(t.Context(), r, Options{Limit: 2})
+	if err != nil || len(first.Rows) != 2 || first.Next == "" {
+		t.Fatal(first, err)
+	}
+	rest, err := ListMixes(t.Context(), r, Options{Limit: 2, Cursor: first.Next})
+	if err != nil || len(rest.Rows) != 2 || rest.Rows[0].MixType != "discovery" || rest.Rows[1].MixType != "new-release" {
+		t.Fatal(rest, err)
+	}
+	id := rest.Rows[1].Key.ID
+	if got, err := resolveMix(t.Context(), r, id); err != nil || got != id {
+		t.Fatal(got, err)
+	}
+	changed = true
+	if _, err := ListMixes(t.Context(), r, Options{All: true}); !errors.Is(err, ErrPage) {
+		t.Fatal(err)
+	}
+}

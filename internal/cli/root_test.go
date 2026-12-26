@@ -165,3 +165,25 @@ func TestStatus(t *testing.T) {
 		t.Fail()
 	}
 }
+
+func TestHelpReferenceExamplesParse(t *testing.T) {
+	for _, c := range commands {
+		if !strings.HasPrefix(c.usage, "REF") {
+			continue
+		}
+		screen := help(c.path)
+		_, tail, ok := strings.Cut(screen, "(")
+		examples, _, end := strings.Cut(tail, ")")
+		if !ok || !end {
+			t.Fatal(screen)
+		}
+		for ref := range strings.SplitSeq(examples, ", ") {
+			if _, _, err := c.parse([]string{ref}); err != nil {
+				t.Fatal(c.path, ref, err)
+			}
+		}
+		if c.path == "recommend" && (!strings.Contains(screen, "--exclude-artist accepts") || strings.Contains(screen, "album")) {
+			t.Fatal(screen)
+		}
+	}
+}

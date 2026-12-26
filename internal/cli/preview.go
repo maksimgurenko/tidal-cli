@@ -38,7 +38,7 @@ func PreviewError(err error, id string) error {
 	case errors.As(err, &inspect):
 		return Fail(4, "INSPECTION_REQUIRED", "Read tidal proposal show "+Quote(inspect.ID)+" first.")
 	case errors.Is(err, review.ErrReadOnly):
-		return Fail(3, "READ_ONLY", "Editing requires playlists.write and ownership. To preview a separate copy, use tidal playlist duplicate "+Quote(id)+` --name "My copy".`)
+		return Fail(3, "READ_ONLY", "Editing requires playlists.write and ownership. To preview a separate copy, use tidal playlist duplicate "+playlistArgument(id)+` --name "My copy".`)
 	case errors.Is(err, review.ErrAccess):
 		return Fail(3, "ACCESS", "Sign in with the required read and write permissions.")
 	case errors.Is(err, review.ErrEvidence):

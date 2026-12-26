@@ -244,3 +244,60 @@ func TestD05WrongSource(t *testing.T) {
 		}
 	}
 }
+
+func TestIncompleteUsageRules(t *testing.T) {
+	for _, tc := range []struct {
+		extra, next string
+		want        music.Availability
+	}{
+		{"", "", music.UnknownAvailability},
+		{`,{"type":"usageRules","id":"b","attributes":{"subscription":[]}}`, "", music.UnknownAvailability},
+		{`,{"type":"usageRules","id":"b","attributes":{"countryCode":" ","subscription":[]}}`, "", music.UnknownAvailability},
+		{`,{"type":"usageRules","id":"b","attributes":{"countryCode":"US","subscription":[]}}`, "", music.Available},
+		{`,{"type":"usageRules","id":"b","attributes":{"countryCode":"US","subscription":[]}}`, "more", music.UnknownAvailability},
+	} {
+		data := fmt.Sprintf(`{"data":{"type":"tracks","id":"101","relationships":{"usageRules":{"data":[{"type":"usageRules","id":"a"},{"type":"usageRules","id":"b"}],"links":{"next":%q}}}},"included":[{"type":"usageRules","id":"a","attributes":{"countryCode":"MX","subscription":["STREAM"]}}%s]}`, tc.next, tc.extra)
+		page, err := decodePage(strings.NewReader(data), library.Query{}, true, "MX", now)
+		if err != nil || page.Rows[0].Track.Availability != tc.want {
+			t.Fatal(tc, page, err)
+		}
+	}
+}
+
+func TestCycleAcrossCursorSlices(t *testing.T) {
+	var retry atomic.Bool
+	r, calls := fixture(t, func(w http.ResponseWriter, r *http.Request) {
+		cursor := r.URL.Query().Get("page[cursor]")
+		if cursor == "c" && !retry.Swap(true) {
+			w.WriteHeader(503)
+			return
+		}
+		next := "b"
+		if cursor == "b" {
+			next = "c"
+		}
+		fmt.Fprintf(w, `{"data":[{"type":"tracks","id":"a"},{"type":"tracks","id":"b"}],"links":{"next":"?page[cursor]=%s"}}`, next)
+	})
+	opt := library.Options{Limit: 1}
+	q := library.Query{Path: "/v2/tracks"}
+	for i := 1; i <= 6; i++ {
+		page, err := library.Read(t.Context(), r, q, opt)
+		if i == 5 {
+			if err == nil || page.Next != opt.Cursor || page.Complete {
+				t.Fatal(page, err)
+			}
+			page, err = library.Read(t.Context(), r, q, opt)
+		}
+		if len(page.Rows) != 1 || page.Rows[0].Position != i {
+			t.Fatal(page, err)
+		}
+		if i == 6 {
+			if !errors.Is(err, library.ErrLoop) || page.Complete || page.Next != "" || calls.Load() != 7 {
+				t.Fatal(page, err)
+			}
+		} else if err != nil || !page.Complete || page.Next == "" {
+			t.Fatal(page, err)
+		}
+		opt.Cursor = page.Next
+	}
+}

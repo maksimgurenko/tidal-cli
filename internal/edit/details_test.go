@@ -29,6 +29,10 @@ func TestE02E03Details(t *testing.T) {
 
 func TestE15E16ClearDelete(t *testing.T) {
 	s := removalSnapshot()
+	if _, err := Clear(s); err == nil {
+		t.Fatal("accepted unknown removal")
+	}
+	s.Entries = s.Entries[:5]
 	empty := s
 	empty.Entries = []music.Occurrence{}
 	p, err := Clear(s)
@@ -39,6 +43,7 @@ func TestE15E16ClearDelete(t *testing.T) {
 	if err != nil || len(p.Changes) != 0 || !p.After.Equal(empty) {
 		t.Fatal(p, err)
 	}
+	s = removalSnapshot()
 	p, err = Delete(s)
 	if err != nil || !p.After.Equal(music.Snapshot{}) || len(p.Changes) != 1 || p.Changes[0].Op != OpDelete {
 		t.Fatal(p, err)
@@ -48,5 +53,30 @@ func TestE15E16ClearDelete(t *testing.T) {
 		if _, err := plan(s); err == nil {
 			t.Error("accepted missing occurrence ID")
 		}
+	}
+}
+
+func TestEntryRequestConstraints(t *testing.T) {
+	s := numberedPlaylist(51)
+	s.Entries[50].ItemID = music.ItemID(strings.Repeat("x", 37))
+	if _, err := Clear(s); err == nil || !strings.Contains(err.Error(), "change 51") {
+		t.Fatal(err)
+	}
+	if _, err := Move(s, []int{1}, 51); err == nil {
+		t.Fatal("accepted long move anchor")
+	}
+	if _, err := Add(s, []music.Track{{ID: "extra"}}, 51, false); err == nil {
+		t.Fatal("accepted long insert anchor")
+	}
+	if _, err := Add(s, []music.Track{{ID: "extra"}}, 52, false); err != nil {
+		t.Fatal(err)
+	}
+	s.Entries[50].ItemID = music.ItemID(strings.Repeat("é", 36))
+	if _, err := Clear(s); err != nil {
+		t.Fatal(err)
+	}
+	s.Entries[50].Resource.Type = "future"
+	if _, err := Move(s, []int{51}, 1); err == nil {
+		t.Fatal("accepted unknown move")
 	}
 }

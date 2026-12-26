@@ -209,7 +209,7 @@ type personalTransport struct {
 
 func (tr *personalTransport) refresh(ctx context.Context) error {
 	s := tr.s
-	id, _, prior, err := s.Profile.Session(ctx)
+	id, country, prior, err := s.Profile.Session(ctx)
 	if err != nil {
 		return err
 	}
@@ -229,6 +229,21 @@ func (tr *personalTransport) refresh(ctx context.Context) error {
 	t, err := cfg.TokenSource(s.oauthContext(ctx), &oauth2.Token{RefreshToken: previous}).Token()
 	if err != nil {
 		return issuerError(ctx, err)
+	}
+	// A later refresh may omit scope. Persist losses before exposing a
+	// rotated token, even if identity verification subsequently fails.
+	// Only a verified identity may expand the saved grants.
+	if scope := t.Extra("scope"); scope != nil {
+		raw, _ := scope.(string)
+		reported := strings.Fields(raw)
+		retained := slices.DeleteFunc(slices.Clone(prior), func(grant string) bool {
+			return !slices.Contains(reported, grant)
+		})
+		if len(retained) < len(prior) {
+			if err := s.Profile.SaveSession(context.WithoutCancel(ctx), id, country, retained); err != nil {
+				return err
+			}
+		}
 	}
 	if t.RefreshToken != "" && t.RefreshToken != previous && s.Ring.Set(service, id, t.RefreshToken) != nil {
 		return ErrKeyring

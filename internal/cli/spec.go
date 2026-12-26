@@ -130,6 +130,19 @@ func help(path string) string {
 	return b.String()
 }
 
+func referenceKinds(path string) string {
+	switch path {
+	case "similar":
+		return "track|artist|album"
+	case "radio":
+		return "track|artist"
+	case "recommend":
+		return "track|playlist"
+	default:
+		return kinds
+	}
+}
+
 func (c command) help() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Usage  tidal %s [OPTIONS]\n", strings.TrimSpace(c.path+" "+c.usage))
@@ -138,7 +151,12 @@ func (c command) help() string {
 	}
 	fmt.Fprintf(&b, "\n%s\n", c.description)
 	if strings.HasPrefix(c.usage, "REF") {
-		b.WriteString("REF is a typed ID (track:101, artist:7, album:31, playlist:p8) or HTTPS TIDAL link.\n")
+		ids := map[string]string{"track": "101", "artist": "7", "album": "31", "playlist": "p8"}
+		var examples []string
+		for kind := range strings.SplitSeq(referenceKinds(c.path), "|") {
+			examples = append(examples, kind+":"+ids[kind])
+		}
+		fmt.Fprintf(&b, "REF is a typed ID (%s) or HTTPS TIDAL link.\n", strings.Join(examples, ", "))
 	}
 	if c.usage == "P" || strings.HasPrefix(c.usage, "P ") {
 		b.WriteString("P accepts a playlist ID, link or name:NAME. Positions start at 1.\n")
@@ -149,8 +167,11 @@ func (c command) help() string {
 	if strings.Contains(c.options, "stdin") {
 		b.WriteString("--stdin reads one JSON track result instead of track arguments.\n")
 	}
-	if c.usage == "ALBUM" || c.usage == "ARTIST" || strings.Contains(c.options, "exclude-artist") {
+	if c.usage == "ALBUM" || c.usage == "ARTIST" {
 		b.WriteString("Artist and album references accept bare or typed IDs and HTTPS TIDAL links.\n")
+	}
+	if strings.Contains(c.options, "exclude-artist") {
+		b.WriteString("--exclude-artist accepts a bare or typed artist ID or an HTTPS TIDAL artist link.\n")
 	}
 	if strings.Contains(c.options, "limit") {
 		b.WriteString("Choose --limit and/or --cursor for a page, or --all for every page.\n")

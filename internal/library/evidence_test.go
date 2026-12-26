@@ -99,3 +99,28 @@ func TestJ12DeletionRequiresCompleteUniqueOwnedIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletePlaylistTotals(t *testing.T) {
+	for _, tc := range []struct {
+		entries, tracks *int
+		valid           bool
+	}{
+		{nil, nil, true}, {new(3), new(2), true}, {new(0), nil, false}, {nil, new(0), false}, {new(2), new(2), false}, {new(3), new(3), false},
+	} {
+		reader := mixStub{page: func(q Query, link string) (Page, error) {
+			if q.Path == "/v2/playlists/p" {
+				return Page{Rows: []Resource{{Key: music.ResourceKey{Type: music.Playlists, ID: "p"}, EntryCount: tc.entries, TrackCount: tc.tracks}}}, nil
+			}
+			if link == "last" {
+				return Page{Rows: []Resource{{Key: music.ResourceKey{Type: music.Videos, ID: "a"}, ItemID: "v"}}}, nil
+			}
+			key := music.ResourceKey{Type: music.Tracks, ID: "a"}
+			return Page{Rows: []Resource{{Key: key, ItemID: "x"}, {Key: key, ItemID: "y"}}, Next: "last"}, nil
+		}}
+		evidence := Evidence{Personal: Personal{Reader: reader, AccountID: "u"}}
+		snapshot, err := evidence.Playlist(t.Context(), "p")
+		if tc.valid && (err != nil || len(snapshot.Entries) != 3) || !tc.valid && (!errors.Is(err, ErrPage) || snapshot.ID != "") {
+			t.Fatal(tc, snapshot, err)
+		}
+	}
+}

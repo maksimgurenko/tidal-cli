@@ -83,6 +83,20 @@ func Browse(ctx context.Context, p Playlist, track music.TrackID, opt Options) (
 		q.Match = func(row Resource) bool { return row.Key.Type == music.Tracks && row.Key.ID == string(track) }
 	}
 	result, err := Read(ctx, p.reader, q, opt)
+	if err == nil && track == "" && opt.Cursor == "" && result.Next == "" {
+		tracks := 0
+		for _, row := range result.Rows {
+			if row.Key.Type == music.Tracks {
+				tracks++
+			}
+		}
+		m := p.Metadata
+		if m.EntryCount != nil && *m.EntryCount != len(result.Rows) || m.TrackCount != nil && *m.TrackCount != tracks {
+			result.Complete = false
+			result.Issues = []Issue{{q.Source, ErrPage.Error()}}
+			err = ErrPage
+		}
+	}
 	for i := range result.Rows {
 		result.Rows[i].PlaylistID = music.PlaylistID(id)
 	}

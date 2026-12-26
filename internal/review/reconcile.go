@@ -81,6 +81,7 @@ func (a Approval) reconcile(ctx context.Context, p Proposal) (Proposal, error) {
 	g.Bindings = maps.Clone(g.Bindings)
 	g.Differences = nil
 	p.Progress = &g
+	var readErr error
 	missingID := p.MissingCreationID()
 	if attempt.Refused {
 		g.Failed = append(g.Failed, g.Unverified...)
@@ -93,6 +94,7 @@ func (a Approval) reconcile(ctx context.Context, p Proposal) (Proposal, error) {
 		if err == nil {
 			err = p.readback(ctx, live.Evidence, r, attempt.Response)
 		}
+		readErr = err
 		var mismatch interface{ Difference() (string, any, any) }
 		if errors.As(err, &mismatch) {
 			p.drift(mismatch.Difference())
@@ -117,6 +119,9 @@ func (a Approval) reconcile(ctx context.Context, p Proposal) (Proposal, error) {
 	case "verified", "recoverable":
 		return p, nil
 	case "unverified":
+		if readErr != nil {
+			return p, errors.Join(ErrUnverified, readErr)
+		}
 		return p, ErrUnverified
 	default:
 		return p, ErrIncomplete

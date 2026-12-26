@@ -34,7 +34,11 @@ func freshEvidence(rt *runtime, p *store.Profile, client *http.Client, me sessio
 	fresh.Transport = uncachedReads{client.Transport}
 	reader := tidal.Reader{Client: &fresh, Country: me.Country, BaseURL: rt.BaseURL, Now: rt.Now}
 	e := library.Evidence{Personal: library.Personal{Reader: reader, AccountID: me.AccountID}}
+	var cached library.Reader
 	e.Catalog = func(ctx context.Context) (library.Reader, error) {
+		if cached != nil {
+			return cached, nil
+		}
 		app, country, err := catalog(ctx, rt, p)
 		if err != nil {
 			return nil, err
@@ -43,7 +47,8 @@ func freshEvidence(rt *runtime, p *store.Profile, client *http.Client, me sessio
 			return nil, review.ErrEvidence
 		}
 		app.Transport = uncachedReads{app.Transport}
-		return tidal.Reader{Client: app, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}, nil
+		cached = tidal.Reader{Client: app, Country: country, BaseURL: rt.BaseURL, Now: rt.Now}
+		return cached, nil
 	}
 	return e
 }

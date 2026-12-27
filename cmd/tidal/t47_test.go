@@ -31,6 +31,7 @@ func TestT47CoverageSmoke(t *testing.T) {
 			})
 			name := "Coverage-" + sample
 			exit := 0
+			f.mu.Lock()
 			switch sample {
 			case "excess":
 				f.tracks["308"] = gymTrack{"Long", "5", 138, 6}
@@ -48,6 +49,7 @@ func TestT47CoverageSmoke(t *testing.T) {
 				}
 				exit = 1
 			}
+			f.mu.Unlock()
 			start := time.Now()
 			out, diag := f.run(t, exit, strings.Fields(gymRules+" --save-rules "+name+" --fields id --json")...)
 			t.Logf("select %s elapsed %v, exit %d", name, time.Since(start), exit)
@@ -201,11 +203,13 @@ func TestT47SecondSeedRateLimit(t *testing.T) {
 
 func TestT47MissingTempo(t *testing.T) {
 	f := newGym(t, "full")
+	f.mu.Lock()
 	f.sources[0] = nil
 	for id, track := range f.tracks {
 		track.bpm = 0
 		f.tracks[id] = track
 	}
+	f.mu.Unlock()
 	out, diag := f.run(t, 0, strings.Fields(gymRules+" --fields id --json")...)
 	noDisclosure(t, out+diag)
 	result := gymResult(t, []byte(out), "ok")

@@ -98,6 +98,13 @@ func TestT46CheckpointSmoke(t *testing.T) {
 			return
 		}
 		bearer := r.Header.Get("Authorization")
+		if r.URL.Path == "/v2/playlists/p8" {
+			if bearer != "Bearer "+fakeAppToken || q.Get("countryCode") != "MX" {
+				t.Error("missing owner linkage must not trigger personal fallback")
+			}
+			io.WriteString(w, `{"data":{"type":"playlists","id":"p8","attributes":{"name":"Morning Gym"}}}`)
+			return
+		}
 		if r.URL.Path == "/v2/playlists/p7" && bearer == "Bearer "+fakeAppToken && q.Get("countryCode") == "MX" {
 			restrictions++
 			w.WriteHeader(403)
@@ -247,6 +254,12 @@ func t46Personal(t *testing.T, f catalogFixture, interactive func(string, ...str
 	owned := f.page(t, "playlist", "playlist", "list", "--scope", "owned", "--all")
 	if len(owned.Data) != 2 || owned.Data[0]["id"] != "p7" || owned.Data[1]["id"] != "p8" {
 		t.Fatal(owned)
+	}
+	// Only the owned directory establishes ownership when both responses omit owners.
+	out, _ := f.run(t, 0, "show", "playlist:p8", "--fields", "id,ownerId", "--json")
+	app := showResult(t, out, "playlist", 1)
+	if owned.Data[1]["ownerId"] != "u1" || !reflect.DeepEqual(app.Data[0], cli.Row{"id": owned.Data[1]["id"], "ownerId": nil}) {
+		t.Fatal("owner evidence must stay scoped to the directory")
 	}
 	f.run(t, 3, "mix", "list", "--json")
 	p, err := store.Open(t.Context())

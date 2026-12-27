@@ -140,6 +140,15 @@ func TestK01Suppressed(t *testing.T) {
 	}
 }
 
+func TestSignedOutStatusText(t *testing.T) {
+	rt := setupRuntime(t, noService(t))
+	var out, diag bytes.Buffer
+	code := run(t.Context(), rt, cli.Streams{Out: &out, Err: &diag}, []string{"auth", "status"})
+	if code != 0 || out.String() != "You're not logged in to TIDAL.\n" || diag.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), diag.String())
+	}
+}
+
 func TestK02K03StatusSmoke(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", dir)

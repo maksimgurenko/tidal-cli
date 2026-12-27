@@ -240,7 +240,9 @@ Playlist links always use the app. For an unfamiliar playlist ID, the CLI reques
 
 The normal build rejects explicit write grant requests. It retains existing grants during same-account expansion. The full interface uses the union of permissions for combined actions. For example, the three-source workout through creation needs `tidal auth login --access collection.read,playlists.read,playlists.write`. Initial `login` requests identity plus the listed grants. Request both read and write for edits. Later login requests the union with existing grants. Check the returned account and effective grants before replacing the local session. Cancellation, missing grants or a different account leave the stored session and proposals untouched. Log out before switching accounts. Successful same-account login retains proposals and deadlines. Always recheck actual access at use.
 
-`status` shows account ID, display name, country and effective grants or signed-out status. Renew expired access when possible, otherwise show the required sign-in command. Credentials never appear in results or diagnostics.
+When signed out, `auth status` prints “You're not logged in to TIDAL.” and exits successfully. With `--json`, the [session row](JSON.md#result-rows) has `signedIn` set to `false`, null identity fields and an empty grant list.
+
+When signed in, `auth status` shows the account ID, display name, country and effective grants. It renews expired access when possible or shows the required sign-in command. Credentials never appear in results or diagnostics.
 
 `logout` requires inspection of outstanding write reports first. It removes personal credentials, previews and journals. The app settings and secret remain for catalog use. Signing back in restores access to account-scoped rules but never restores an approval.
 

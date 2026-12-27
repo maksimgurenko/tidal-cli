@@ -84,7 +84,8 @@ func fixtureCommand(t *testing.T, profile string, service *httptest.Server, now 
 		t.Fatal(err)
 	}
 	cmd := exec.Command(exe, append([]string{"-test.run=^TestFixtureCLI$", "--"}, args...)...)
-	cmd.Env = []string{"TMPDIR=" + os.TempDir(), "HOME=" + profile, "XDG_STATE_HOME=" + profile, "FIXTURE_PROFILE=" + profile, "FIXTURE_URL=" + service.URL, "FIXTURE_NOW=" + now.Format(time.RFC3339Nano)}
+	// Skip the race detector’s one-second exit delay for each fixture subprocess.
+	cmd.Env = []string{"GORACE=atexit_sleep_ms=0", "TMPDIR=" + os.TempDir(), "HOME=" + profile, "XDG_STATE_HOME=" + profile, "FIXTURE_PROFILE=" + profile, "FIXTURE_URL=" + service.URL, "FIXTURE_NOW=" + now.Format(time.RFC3339Nano)}
 	// Go sets this for instrumented children. Keep coverage output out of
 	// both the synthetic profile and the CLI diagnostic stream.
 	if dir := os.Getenv("GOCOVERDIR"); dir != "" {

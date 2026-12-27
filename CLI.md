@@ -1,6 +1,6 @@
 # Using `tidal`
 
-**Offline candidate.** Help, local proposal list/show/reject and logout are available. All other valid command paths currently return exit 1 and an `error[UNAVAILABLE]` diagnostic until [live validation](tickets/T52.md). The independent examples below illustrate enabled behavior with sample data. Lines starting with `$` are shell commands.
+**Read-only candidate.** See [available commands and variants](README.md#available-now). The normal build supports setup, sign-in, catalog reads and selected discovery, playlist and album selection commands. Help describes the full interface. Disabled operations return exit 1 with `error[UNAVAILABLE]`. The examples below use sample data and include fixture-only workflows. Lines starting with `$` are shell commands.
 
 **Explore freely. Review every change.** A playlist or collection command that would change TIDAL first shows a proposal. You can leave it pending, reject it or explicitly approve its ID. A successful preview means nothing has been written.
 
@@ -10,7 +10,7 @@
 
 ## First search
 
-This design assumes one operator with their own [TIDAL developer app](https://developer.tidal.com/documentation/api-sdk/api-sdk-manage-apps) and an unlocked Linux Secret Service. Register the app and copy its client ID. For personal access register the exact callback below first. Loopback acceptance still needs [validation](Architecture.md#validation-gates). Omit the redirect for catalog-only setup.
+This design assumes one operator with their own [TIDAL developer app](https://developer.tidal.com/documentation/api-sdk/api-sdk-manage-apps) and an unlocked Linux Secret Service. Register the app and copy its client ID. For personal access, register the same loopback callback you pass to setup, including its port and path. Omit the redirect for catalog-only setup.
 
 ```text
 $ tidal auth setup --client-id YOUR_CLIENT_ID --country MX --redirect http://127.0.0.1:8765/callback
@@ -38,18 +38,18 @@ ID   TITLE  ARTISTS  BPM
 103  Drift  Sola     unknown
 ```
 
-Use the ID for the version you want. To add the studio recording to one of your playlists, request playlist access and find the target ID. Here the target is `p8`.
+Use the ID for the version you want. To browse personal playlists, sign in with read grants and confirm the account in your browser.
 
 ```text
-$ tidal auth login --access playlists.read,playlists.write
+$ tidal auth login --access playlists.read,collection.read
 Complete sign-in in TIDAL.
-Signed in as max (u1) · MX · user.read, playlists.read, playlists.write
+Signed in as max (u1) · MX · user.read, playlists.read, collection.read
 $ tidal playlist list --scope owned --name "Road Trip"
 ID  NAME       OWNER  VISIBILITY  TRACKS  LENGTH
 p8  Road Trip  max    unlisted    1       4:00
 ```
 
-Run `tidal playlist add p8 101` and review the resulting order before deciding. [See a complete edit](#remove-only-the-second-copy).
+Use `tidal playlist entries "name:Road Trip" --all` to browse a uniquely named personal playlist. The [complete edit example](#remove-only-the-second-copy) requires the synthetic fixture.
 
 ## Finding commands
 
@@ -236,9 +236,9 @@ auth logout
 | Favorites, saved lists and membership | Add `collection.read`, plus `collection.write` for changes. Owned plus saved and name matching require both read grants. |
 | Personal mixes | Add `recommendations.read`. |
 
-Playlist links always use the app. For an unfamiliar playlist ID, the CLI requests its metadata with the app first. Only an explicit playlist restriction can trigger a personal lookup with `user.read` and `playlists.read`. The restriction signal still needs live validation. A missing resource, generic denial or service failure stops the lookup. Known personal contexts such as owned lists and edit snapshots use personal access directly. Each traversal keeps the same credentials across pages.
+Playlist links always use the app. For an unfamiliar playlist ID, the CLI requests its metadata with the app first. The normal build never switches an ID lookup to personal credentials. Fixtures also exercise a fallback on explicit playlist restriction, pending live evidence. A missing resource, generic denial or service failure stops the lookup. Known personal contexts such as owned lists and edit snapshots use personal access directly. Each traversal keeps the same credentials across pages.
 
-Combined actions need the union. For example, the three-source workout through creation needs `tidal auth login --access collection.read,playlists.read,playlists.write`. Initial `login` requests identity plus the listed grants. Request both read and write for edits. Later login requests the union with existing grants. Check the returned account and effective grants before replacing the local session. Cancellation, missing grants or a different account leave the stored session and proposals untouched. Log out before switching accounts. Successful same-account login retains proposals and deadlines. Always recheck actual access at use.
+The normal build rejects explicit write grant requests. It retains existing grants during same-account expansion. The full interface uses the union of permissions for combined actions. For example, the three-source workout through creation needs `tidal auth login --access collection.read,playlists.read,playlists.write`. Initial `login` requests identity plus the listed grants. Request both read and write for edits. Later login requests the union with existing grants. Check the returned account and effective grants before replacing the local session. Cancellation, missing grants or a different account leave the stored session and proposals untouched. Log out before switching accounts. Successful same-account login retains proposals and deadlines. Always recheck actual access at use.
 
 `status` shows account ID, display name, country and effective grants or signed-out status. Renew expired access when possible, otherwise show the required sign-in command. Credentials never appear in results or diagnostics.
 

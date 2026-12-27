@@ -25,7 +25,7 @@ const (
 
 var commands = []command{
 	{"auth setup", "--client-id ID --country CC [--redirect URI]", "Configure catalog access. Use an uppercase ISO country and optional http://127.0.0.1:PORT/path callback. Enter the secret at the hidden terminal prompt.", "--client-id YOUR_CLIENT_ID --country MX", "client-id country redirect"},
-	{"auth login", "[--access LIST]", "Sign in interactively. Request comma-separated grants from user.read, playlists.read, playlists.write, collection.read, collection.write and recommendations.read.", "--access playlists.read,playlists.write", "access"},
+	{"auth login", "[--access LIST]", "Sign in interactively. Request comma-separated grants from user.read, playlists.read, playlists.write, collection.read, collection.write and recommendations.read.", "--access playlists.read,collection.read", "access"},
 	{"auth status", "", "Check the active account, country and grants.", "--json", ""},
 	{"auth logout", "", "Disconnect after inspecting outstanding reports. This removes personal credentials, proposals and journals.", "", ""},
 	{"search track", "QUERY", "Find recordings.", "Run", "artist isrc " + projection},
@@ -39,9 +39,9 @@ var commands = []command{
 	{"similar", "REF", "Find related tracks, artists or albums. Playlists are excluded.", "track:101", projection},
 	{"radio", "REF", "Open track or artist radio.", "artist:7", projection},
 	{"mix list", "", "List personal mixes.", "--all", page},
-	{"mix tracks", "(MIX_ID | daily | discovery | new-release)", "List tracks from a personal mix.", "daily", projection},
+	{"mix tracks", "(MIX_ID | daily | discovery | new-release)", "List tracks from a personal mix.", "new-release", projection},
 	{"recommend", "REF...", "Rank suggestions from track or playlist seeds. Repeat --exclude-artist for multiple artists.", "track:101 --exclude-artist 7", "exclude-artist " + projection},
-	{"select", "", "Build a selection or rerun saved rules.", "--from favorites --bpm 130-145 --duration 40m", "from rules save-rules exclude " + ruleOptions + " fields"},
+	{"select", "", "Build a selection or rerun saved rules.", "--from album:31 --count 1", "from rules save-rules exclude " + ruleOptions + " fields"},
 	{"playlist list", "", "Browse personal playlists. Filter names by substring.", "--scope owned --name Gym", "scope name " + projection},
 	{"playlist entries", "P", "List every occurrence in order or filter by exact track.", "p8 --track 101", "track " + projection},
 	{"playlist find", "T", "Find every occurrence in personal playlists.", "101 --scope owned", "scope fields"},
@@ -147,7 +147,7 @@ func (c command) help() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Usage  tidal %s [OPTIONS]\n", strings.TrimSpace(c.path+" "+c.usage))
 	if c.path == "select" {
-		b.WriteString("Use --from SOURCE at least once, or --rules NAME without overrides.\nSign in to save or rerun rules. Choose an unused name on this account.\nSaved rules cannot be removed, renamed or overwritten through this CLI.\nExample  tidal select --from favorites --save-rules Gym\n         tidal select --rules Gym --fields id --json\nSOURCE is favorites, playlist:ID, album:ID, artist:ID or similar:TRACK_ID.\nChoose --count or --duration. Sections replace both and --bpm.\nUse unique single-word labels and whole minutes or seconds (40m or 240s).\n")
+		b.WriteString("Use --from SOURCE at least once, or --rules NAME without overrides.\nSign in to save or rerun rules. Choose an unused name on this account.\nSaved rules cannot be removed, renamed or overwritten through this CLI.\nExample  tidal select --from album:31 --count 1 --save-rules Album\n         tidal select --rules Album --fields id --json\nSOURCE is favorites, playlist:ID, album:ID, artist:ID or similar:TRACK_ID.\nChoose --count or --duration. Sections replace both and --bpm.\nUse unique single-word labels and whole minutes or seconds (40m or 240s).\n")
 	}
 	fmt.Fprintf(&b, "\n%s\n", c.description)
 	if strings.HasPrefix(c.usage, "REF") {

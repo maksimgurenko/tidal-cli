@@ -57,6 +57,25 @@ func (g Gates) Check(in Input) error {
 		}
 	}
 	switch in.Path {
+	case "auth login":
+		for _, scope := range strings.Split(in.Value("access"), ",") {
+			if strings.HasSuffix(scope, ".write") {
+				return g.Require("auth login --access write")
+			}
+		}
+	case "similar":
+		if len(in.Args) == 1 {
+			ref, _ := ParseRef(in.Args[0], "")
+			return g.Require("similar " + ref.Kind)
+		}
+	case "mix tracks":
+		if len(in.Args) == 1 {
+			selector := in.Args[0]
+			if !oneOf(selector, "daily|discovery|new-release") {
+				selector = "id"
+			}
+			return g.Require("mix tracks " + selector)
+		}
 	case "search track":
 		if in.Has("isrc") {
 			return g.Require("search track --isrc")
@@ -66,7 +85,7 @@ func (g Gates) Check(in Input) error {
 			for _, source := range in.Options[opt] {
 				kind, _, _ := strings.Cut(source, ":")
 				op := map[string]string{"favorites": "collection list", "playlist": "playlist entries", "artist": "artist releases", "album": "album tracks", "similar": "similar"}[kind]
-				if err := g.Require(op); err != nil {
+				if err := g.Require(op, "select "+kind); err != nil {
 					return err
 				}
 				if kind == "artist" {
@@ -80,12 +99,12 @@ func (g Gates) Check(in Input) error {
 		for _, arg := range in.Args {
 			ref, _ := ParseRef(arg, "")
 			if ref.Kind == "playlist" {
-				if err := g.Require("playlist entries"); err != nil {
+				if err := g.Require("playlist entries", "recommend playlist"); err != nil {
 					return err
 				}
 			}
 		}
-		return g.Require("similar")
+		return g.Require("similar", "similar track")
 	case "playlist refresh":
 		return g.Require("recommend", "similar", "show")
 	case "playlist add", "playlist rotate", "playlist copy", "playlist replace", "playlist duplicate", "playlist merge":

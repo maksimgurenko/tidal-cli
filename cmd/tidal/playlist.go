@@ -16,6 +16,11 @@ func init() { register("playlist entries", playlistEntries) }
 func playlistReaders(rt *runtime, p *store.Profile, app library.Reader, extraGrants ...string) library.PlaylistReaders {
 	var user library.Reader
 	return library.PlaylistReaders{App: app, Personal: func(ctx context.Context) (library.Reader, error) {
+		// Named directory entries already carry a known reader. Never pivot
+		// from an app lookup to personal credentials without separate evidence.
+		if err := rt.Gates.Require("playlist restricted fallback"); err != nil {
+			return nil, err
+		}
 		if user == nil {
 			grants := append([]string{"user.read", "playlists.read"}, extraGrants...)
 			reader, err := personalLibrary(ctx, rt, p, grants...)

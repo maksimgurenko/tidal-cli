@@ -3,16 +3,23 @@ package main
 import (
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"tidal-cli/internal/cli"
 )
 
-func TestT51OfflineCandidate(t *testing.T) {
+func checkCandidate(t *testing.T, allowed ...string) {
+	t.Helper()
 	policy := buildPolicy()
-	if len(policy.Enabled) != 0 || policy.MaxEntries != 0 || policy.MaxRequests != 0 {
-		t.Fatalf("unexpected live permissions before T52: %+v", policy)
+	if len(policy.Enabled) != len(allowed) || policy.MaxEntries != 0 || policy.MaxRequests != 0 {
+		t.Fatalf("unexpected build permissions: %+v", policy)
+	}
+	for _, op := range allowed {
+		if !policy.Enabled[op] {
+			t.Errorf("missing permission %s", op)
+		}
 	}
 	ticket, err := os.ReadFile("../../tickets/T03.md")
 	if err != nil {
@@ -29,8 +36,8 @@ func TestT51OfflineCandidate(t *testing.T) {
 			t.Errorf("missing handler for %s", path)
 		}
 		err := policy.Check(cli.Input{Path: path})
-		switch path {
-		case "proposal list", "proposal show", "proposal reject", "auth logout":
+		switch {
+		case slices.Contains(allowed, path), path == "proposal list", path == "proposal show", path == "proposal reject", path == "auth logout":
 			if err != nil {
 				t.Errorf("%s: %v", path, err)
 			}

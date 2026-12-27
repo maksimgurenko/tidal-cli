@@ -63,7 +63,12 @@ func fixtureRuntime(profile, base string, now time.Time) (*runtime, error) {
 		Transport:     localOnly{u.Host, &http.Transport{}},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return errors.New("unexpected fixture redirect") },
 	}
-	enabled := map[string]bool{"search track --isrc": true}
+	enabled := map[string]bool{
+		"search track --isrc": true, "auth login --access write": true, "playlist restricted fallback": true,
+		"similar track": true, "similar artist": true, "similar album": true, "recommend playlist": true,
+		"mix tracks daily": true, "mix tracks discovery": true, "mix tracks new-release": true, "mix tracks id": true,
+		"select album": true, "select artist": true, "select favorites": true, "select similar": true, "select playlist": true,
+	}
 	for path := range registered {
 		enabled[path] = true
 	}

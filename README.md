@@ -1,14 +1,38 @@
 # TIDAL CLI
 
-**Offline Linux candidate.** Run `tidal --help` or `tidal help playlist add` to explore the interface. Local proposal inspection, rejection and logout remain available. Setup, login, account status, service reads and remote changes are disabled pending [T52](tickets/T52.md). The workflows below describe behavior exercised with synthetic data.
-
-A command-line tool for finding music, inspecting recordings and managing a personal TIDAL collection. It works in a terminal and in shell pipelines. You can explore freely. **Every change to a playlist or collection requires a preview and explicit approval.**
+**Read-only Linux candidate.** Search the catalog, browse playlists and discover music from a terminal or shell pipeline. The normal executable can read TIDAL and store local credentials and selection rules. It cannot change playlists or collections. **Every future change requires a preview and explicit approval of its full proposal ID.** No release has been published.
 
 [First search and CLI reference](CLI.md) · [Architecture and setup](Architecture.md) · [Browse the 130 use cases](use-cases/README.md) · [Build a workout playlist](use-cases/G-selection.feature) · [Review changes](use-cases/J-approval.feature)
 
 For development, follow the [offline candidate checks](dev/T51.md). The Go fixtures run with temporary profiles, fake credentials and local recording servers.
 
+## Available now
+
+[Set up your app](CLI.md#first-search) with an unlocked Linux Secret Service. Enter the secret only at the hidden prompt. Register the exact callback for personal access. Search with app credentials before signing in.
+
+```sh
+tidal auth setup --client-id YOUR_CLIENT_ID --country MX --redirect http://127.0.0.1:8765/callback
+tidal search track "Get Lucky" --artist "Daft Punk"
+tidal auth login --access playlists.read,collection.read
+tidal playlist list --scope owned --all
+```
+
+Use your own client ID and country. The [T52 evidence](dev/T52.md) covers one MX sample. Results, grants and metadata vary. Missing BPM can leave a tempo-filtered selection empty.
+
+| Task | Current scope |
+| --- | --- |
+| Access | `auth setup`, interactive `auth login` with read grants, `auth status` and `auth logout`. |
+| Catalog | Search tracks, artists, albums and playlists, including track ISRC lookup. Use `suggest`, ordered `show`, `artist releases` and `album tracks`. |
+| Discovery | `similar` and `recommend` with track seeds only. With `recommendations.read`, use `mix list` and `mix tracks new-release`. |
+| Playlists | `playlist list` and `playlist entries`. Direct IDs and links use app access only. For personal entries use a unique name, for example `tidal playlist entries "name:Road Trip" --all`. |
+| Selection | Use album sources only for `--from` and `--exclude`. Sign in to save and rerun album rules locally. |
+| Local reports | `proposal list`, `proposal show` and `proposal reject`. |
+
+Help describes the full interface. Unavailable operations return exit 1. These include radio, other mix track selectors, artist and album similarity, playlist seeds, playlist find, collection commands, analysis, edits, approval and retry.
+
 ## Example workflow
+
+**Fixture example.** The workout and full feature descriptions below include operations that remain disabled in this candidate.
 
 You want an hour of music for the gym. The first ten minutes should ease you in, the next forty should stay between 130 and 145 BPM, and the last ten should slow down.
 
@@ -69,7 +93,7 @@ Each operator registers a personal app and runs [local setup](CLI.md#first-searc
 
 ## API feasibility
 
-The [TIDAL Web API](https://tidal-music.github.io/tidal-api-reference/) publishes both public and restricted operations. The table reflects third-party operations in [OpenAPI version 2026.12.22.1](https://tidal-music.github.io/tidal-api-reference/tidal-api-oas.json), checked on 2026-12-25. The linked schema changes over time. Actual account grants and data coverage remain untested.
+The [TIDAL Web API](https://tidal-music.github.io/tidal-api-reference/) publishes both public and restricted operations. The table reflects third-party operations in [OpenAPI version 2026.12.22.1](https://tidal-music.github.io/tidal-api-reference/tidal-api-oas.json), checked on 2026-12-25. The linked schema changes over time. See [T52](dev/T52.md) for observed access, data coverage and limits.
 
 | Need | API support and limits |
 | --- | --- |
@@ -82,6 +106,6 @@ The [TIDAL Web API](https://tidal-music.github.io/tidal-api-reference/) publishe
 
 ### What still needs proof
 
-The earlier catalog search used an existing setup. [Validation gates](Architecture.md#validation-gates) separate clean installation, user grants, regional coverage and offline limits from later approved tests on disposable targets. Keep each dependent path disabled until it passes. The workout check requires a real 10/40/10 selection, followed by an explicitly approved creation and a matching saved order. A correctly reported shortfall remains useful on any individual run.
+Clean setup and a subset of reads passed on one test account. [Validation gates](Architecture.md#validation-gates) separate clean installation, user grants, regional coverage and offline limits from later approved tests on disposable targets. Keep each dependent path disabled until it passes. The workout check requires a real 10/40/10 selection, followed by an explicitly approved creation and a matching saved order. A correctly reported shortfall remains useful on any individual run.
 
 [Go tests](Architecture.md#building-and-testing) exercise the linked scenarios by ID.

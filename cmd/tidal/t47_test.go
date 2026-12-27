@@ -198,3 +198,37 @@ func TestT47SecondSeedRateLimit(t *testing.T) {
 		t.Fatal("unexpected source requests or second seed retry", requests.Load(), pages.Load())
 	}
 }
+
+func TestT47MissingTempo(t *testing.T) {
+	f := newGym(t, "full")
+	f.sources[0] = nil
+	for id, track := range f.tracks {
+		track.bpm = 0
+		f.tracks[id] = track
+	}
+	out, diag := f.run(t, 0, strings.Fields(gymRules+" --fields id --json")...)
+	noDisclosure(t, out+diag)
+	result := gymResult(t, []byte(out), "ok")
+	report := result.Report.(map[string]any)
+	sources := report["sources"].([]any)
+	sections := report["sections"].([]any)
+	if len(sources) != 4 || len(sections) != 3 || len(report["selected"].([]any)) != 0 {
+		t.Fatal(report)
+	}
+	for i, n := range []float64{0, 6, 3, 3} {
+		source := sources[i].(map[string]any)
+		if source["complete"] != true || source["examined"] != n {
+			t.Fatal(source)
+		}
+	}
+	for i, target := range []float64{600, 2400, 600} {
+		section := sections[i].(map[string]any)
+		excluded := section["excluded"].(map[string]any)
+		if excluded["unknownBpm"] != 12.0 || section["selected"] != 0.0 || section["achieved"] != 0.0 || section["gap"] != target || section["target"] != target || section["excess"] != 0.0 {
+			t.Fatal(section)
+		}
+	}
+	if len(result.Data) != 0 {
+		t.Fatal("selected tracks without BPM")
+	}
+}

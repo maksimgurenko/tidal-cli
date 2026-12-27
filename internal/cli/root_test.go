@@ -110,7 +110,7 @@ func TestReferences(t *testing.T) {
 }
 
 func TestInputsAndGates(t *testing.T) {
-	g := Gates{Enabled: map[string]bool{"search track": true, "select": true, "collection list": true}}
+	g := Gates{Enabled: map[string]bool{"search track": true, "select": true, "collection list": true, "select favorites": true}}
 	var calls []Input
 	spy := func(ctx context.Context, in Input) error {
 		calls = append(calls, in)

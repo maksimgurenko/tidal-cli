@@ -66,6 +66,15 @@ func TestT46CheckpointSmoke(t *testing.T) {
 					w.WriteHeader(400)
 					return
 				}
+				if logins == 2 {
+					// The issuer may reorder the expanded grants between processes.
+					scope := scopes[1]
+					if refreshes%2 == 0 {
+						scope = "collection.read user.read playlists.read"
+					}
+					fmt.Fprintf(w, `{"access_token":%q,"expires_in":3600,"scope":%q}`, fixtureUserToken, scope)
+					return
+				}
 				fmt.Fprintf(w, `{"access_token":%q,"expires_in":3600}`, fixtureUserToken)
 			case "client_credentials":
 				if id, secret, ok := r.BasicAuth(); !ok || id != "demo" || secret != fakeAppSecret {
@@ -220,11 +229,21 @@ func TestT46CheckpointSmoke(t *testing.T) {
 	for i, grant := range []string{"playlists.read", "collection.read"} {
 		interactive("Demo", "auth", "login", "--access", grant)
 		status := read("auth", "status")
-		var grants []any
-		for _, s := range strings.Fields(scopes[i]) {
-			grants = append(grants, s)
+		if status.Kind != "session" || len(status.Data) != 1 {
+			t.Fatal(status)
 		}
-		if status.Kind != "session" || !reflect.DeepEqual(status.Data, []cli.Row{{"signedIn": true, "accountId": "u1", "name": "Demo", "region": "MX", "grants": grants}}) {
+		grants, ok := status.Data[0]["grants"].([]any)
+		wantGrants := strings.Fields(scopes[i])
+		if !ok || len(grants) != len(wantGrants) {
+			t.Fatal(status)
+		}
+		for _, grant := range wantGrants {
+			if !slices.Contains(grants, any(grant)) {
+				t.Fatal("missing grant", grant)
+			}
+		}
+		delete(status.Data[0], "grants")
+		if !reflect.DeepEqual(status.Data[0], cli.Row{"signedIn": true, "accountId": "u1", "name": "Demo", "region": "MX"}) {
 			t.Fatal(status)
 		}
 		show := read("show", "playlist:p7")

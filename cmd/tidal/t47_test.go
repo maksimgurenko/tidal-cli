@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -153,4 +155,46 @@ func checkWorkoutCoverage(t *testing.T, f *gymFixture, result cli.Result) bool {
 	}
 	t.Log("qualifying and selected seconds", seconds)
 	return seconds == [3]float64{600, 2400, 600}
+}
+
+func TestT47SecondSeedRateLimit(t *testing.T) {
+	api := selectionAPI(t)
+	var requests, pages atomic.Int32
+	rt := personalFixture(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/v2/tracks/102/relationships/similarTracks" {
+			api(w, r)
+			return
+		}
+		page := pages.Add(1)
+		cursors := r.URL.Query()["page[cursor]"]
+		if r.Method != http.MethodGet || page > 2 || (page == 1 && len(cursors) != 0) || (page == 2 && (len(cursors) != 1 || cursors[0] != "two")) {
+			t.Error("unexpected second seed request", page, cursors)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if page == 1 {
+			fmt.Fprint(w, `{"data":[{"type":"tracks","id":"106"}],"links":{"next":"?page[cursor]=two"}}`)
+			return
+		}
+		w.Header().Set("Retry-After", "4")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}, "collection.read")
+	result, text := directoryRun(t, rt, 6, strings.Fields(gymRules+" --save-rules Limited --json")...)
+	if result.Status != "incomplete" || len(result.Data) != 0 || !strings.Contains(text, "RATE_LIMIT") || !strings.Contains(text, "at least 4 seconds") {
+		t.Fatal("expected incomplete selection and manual retry guidance")
+	}
+	report := result.Report.(map[string]any)
+	sources := report["sources"].([]any)
+	if len(sources) != 4 {
+		t.Fatal("expected four sources", sources)
+	}
+	last := sources[3].(map[string]any)
+	if last["source"] != "similar:102" || last["complete"] != false || last["examined"] != 1.0 || len(report["sections"].([]any)) != 0 {
+		t.Fatal("expected partial second seed and no allocation", report)
+	}
+	directoryRun(t, rt, 4, "select", "--rules", "Limited", "--json")
+	if requests.Load() != 7 || pages.Load() != 2 {
+		t.Fatal("unexpected source requests or second seed retry", requests.Load(), pages.Load())
+	}
 }

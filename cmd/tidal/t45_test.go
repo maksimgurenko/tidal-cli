@@ -13,6 +13,7 @@ import (
 
 	"tidal-cli/internal/cli"
 	"tidal-cli/internal/library"
+	"tidal-cli/internal/music"
 	"tidal-cli/internal/session"
 )
 
@@ -175,17 +176,33 @@ func catalogProbes(t *testing.T, signedInProfile string) {
 	}
 	// Multi-input show resolves individual references. Probe the distinct
 	// filter[id] operation through the same catalog reader independently.
-	t.Run("batch", func(t *testing.T) {
-		expected <- read{"tracks", "filter[id]", "101,109", "usageRules", pair}
-		reader, err := catalogReader(t.Context(), rt)
-		if err != nil {
-			t.Fatal(err)
-		}
-		result, err := library.Read(t.Context(), reader, library.Query{Path: "/v2/tracks", Params: url.Values{"filter[id]": {"101", "109"}}, Include: []string{"usageRules"}}, library.Options{All: true})
-		if err != nil || !result.Complete || len(result.Rows) != 2 || result.Rows[0].Key.ID != "101" || result.Rows[1].Key.ID != "109" || len(expected) != 0 {
-			t.Fatal("invalid batch response", err)
-		}
-	})
+	// The service can return the requested set in either order. Preserve
+	// response order and bind each subscription rule to the track ID.
+	for _, tc := range []struct {
+		name, body string
+		order      [2]string
+	}{
+		{"batch", pair, [2]string{"101", "109"}},
+		{"batch reversed", `{"data":[` + no + `,` + yes + `],` + rules + `}`, [2]string{"109", "101"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			expected <- read{"tracks", "filter[id]", "101,109", "usageRules", tc.body}
+			reader, err := catalogReader(t.Context(), rt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := library.Read(t.Context(), reader, library.Query{Path: "/v2/tracks", Params: url.Values{"filter[id]": {"101", "109"}}, Include: []string{"usageRules"}}, library.Options{All: true})
+			if err != nil || !result.Complete || len(result.Rows) != 2 || len(expected) != 0 {
+				t.Fatal("invalid batch response", err)
+			}
+			rights := map[string]music.Availability{"101": music.Available, "109": music.Unavailable}
+			for i, row := range result.Rows {
+				if row.Key.ID != tc.order[i] || row.Track == nil || row.Track.Availability != rights[row.Key.ID] {
+					t.Errorf("row %d expected track %s with its own rights", i, tc.order[i])
+				}
+			}
+		})
+	}
 	checkPrivate(t, rt)
 }
 

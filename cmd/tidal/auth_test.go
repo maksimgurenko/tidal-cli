@@ -63,8 +63,15 @@ func TestK01K14LoginSmoke(t *testing.T) {
 			if mode == "internal" {
 				scope += " r_usr"
 			}
+			if mode == "development" {
+				// The helper's ten scopes include every requested grant plus unsupported access.
+				scope = "user.read playlists.read collection.read recommendations.read playlists.write collection.write entitlements.read playback search.read search.write"
+			}
 			fmt.Fprintf(w, `{"scope":%q,"access_token":"synthetic-access","refresh_token":"synthetic-%s"}`, scope, mode)
 		case "/v2/users/me":
+			if mode == "development" {
+				t.Error("unsupported scopes reached identity lookup")
+			}
 			if r.Method != "GET" || r.Header.Get("Authorization") != "Bearer synthetic-access" {
 				t.Error("wrong bearer")
 			}
@@ -81,7 +88,7 @@ func TestK01K14LoginSmoke(t *testing.T) {
 	app := fixtureApp(t, rt)
 	master, slave := terminals(t)
 	streams := cli.Streams{In: slave, Out: slave, Err: slave}
-	for _, step := range []string{"first", "state", "changed", "lost", "internal", "expanded"} {
+	for _, step := range []string{"first", "state", "changed", "lost", "internal", "development", "expanded"} {
 		mu.Lock()
 		mode, redirect, expected = step, app.Redirect, "user.read playlists.read"
 		access := "playlists.read"
@@ -104,6 +111,9 @@ func TestK01K14LoginSmoke(t *testing.T) {
 		if code != want || code == 0 && !strings.Contains(out, "Demo") {
 			t.Fatalf("%s exit %d %s", step, code, out)
 		}
+		if step == "development" && !strings.Contains(out, session.ErrAccess.Error()) {
+			t.Fatal("missing scope rejection guidance")
+		}
 		grant, err := rt.Secrets.Get(session.UserService("demo"), "u1")
 		if err != nil || grant != stored {
 			t.Fatal("unexpected stored refresh grant")
@@ -111,7 +121,7 @@ func TestK01K14LoginSmoke(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if exchanges != 5 {
+	if exchanges != 6 {
 		t.Error("unexpected exchange count")
 	}
 }

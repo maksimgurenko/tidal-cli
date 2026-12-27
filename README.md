@@ -17,18 +17,26 @@ tidal auth login --access playlists.read,collection.read
 tidal playlist list --scope owned --all
 ```
 
-Use your own client ID and country. The [T52 evidence](dev/T52.md) covers one MX sample. Results, grants and metadata vary. Missing BPM can leave a tempo-filtered selection empty.
+Use your own client ID and country. The [T52 evidence](dev/T52.md) covers one MX sample. Results, grants and metadata vary. The latest workout measurement retrieved 248 track occurrences. None supplied BPM, so all three timed sections were empty. Check coverage before choosing a tempo filter.
 
 | Task | Current scope |
 | --- | --- |
 | Access | `auth setup`, interactive `auth login` with read grants, `auth status` and `auth logout`. |
 | Catalog | Search tracks, artists, albums and playlists, including track ISRC lookup. Use `suggest`, ordered `show`, `artist releases` and `album tracks`. |
-| Discovery | `similar` and `recommend` with track seeds only. With `recommendations.read`, use `mix list` and `mix tracks new-release`. |
-| Playlists | `playlist list` and `playlist entries`. Direct IDs and links use app access only. For personal entries use a unique name, for example `tidal playlist entries "name:Road Trip" --all`. |
-| Selection | Use album sources only for `--from` and `--exclude`. Sign in to save and rerun album rules locally. |
+| Discovery | Use `similar` with a track, artist or album, `radio` with a track or artist and `recommend` with track seeds. With `recommendations.read`, use `mix list` and `mix tracks new-release`. |
+| Playlists | `playlist list`, `playlist entries` and `playlist find`. Direct IDs and links use app access only. For personal entries use a unique name, for example `tidal playlist entries "name:Road Trip" --all`. |
+| Analysis | All ten [playlist reports](CLI.md#command-reference), including coverage, duplicates, availability and alternatives. |
+| Selection | Use `album:ID`, `playlist:ID` or `similar:TRACK_ID` for `--from` and `--exclude`. Sign in to save and rerun rules locally. |
 | Local reports | `proposal list`, `proposal show` and `proposal reject`. |
 
-Help describes the full interface. Unavailable operations return exit 1. These include radio, other mix track selectors, artist and album similarity, playlist seeds, playlist find, collection commands, analysis, edits, approval and retry.
+For example, replace the sample IDs with a public playlist and a track from your search.
+
+```sh
+tidal analyze coverage p4 --fields duration,bpm,key
+tidal select --from playlist:p4 --from similar:101 --count 10
+```
+
+Help describes the full interface. Unavailable operations return exit 1. These include other mix track selectors, playlist seeds for `recommend`, artist and favorites sources for `select`, collection commands, edits, approval and retry.
 
 ## Example workflow
 

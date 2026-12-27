@@ -1,6 +1,6 @@
 # Using `tidal`
 
-**Read-only candidate.** See [available commands and variants](README.md#available-now). The normal build supports setup, sign-in, catalog reads and selected discovery, playlist and album selection commands. Help describes the full interface. Disabled operations return exit 1 with `error[UNAVAILABLE]`. The examples below use sample data and include fixture-only workflows. Lines starting with `$` are shell commands.
+**Read-only candidate.** See [available commands and variants](README.md#available-now). The normal build supports setup, sign-in, catalog reads, discovery, playlist browsing and analysis. For selections use album, playlist or similar-track sources. Help describes the full interface. Disabled operations return exit 1 with `error[UNAVAILABLE]`. The examples below use sample data and include fixture-only workflows. Lines starting with `$` are shell commands.
 
 **Explore freely. Review every change.** A playlist or collection command that would change TIDAL first shows a proposal. You can leave it pending, reject it or explicitly approve its ID. A successful preview means nothing has been written.
 

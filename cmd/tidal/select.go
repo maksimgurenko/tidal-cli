@@ -68,7 +68,7 @@ func buildSelection(ctx context.Context, rt *runtime, p *store.Profile, in cli.I
 	readers := playlistReaders(rt, p, app, grants...)
 	result, err := library.BuildSelection(ctx, readers, user, in.SelectionSources, rules)
 	var failure *cli.Failure
-	if errors.Is(err, context.Canceled) || errors.As(err, &failure) && failure.Exit == 3 {
+	if errors.Is(err, context.Canceled) || errors.As(err, &failure) && (failure.Exit == 3 || failure.Code == "UNAVAILABLE") {
 		return cli.Result{}, err
 	}
 	out, renderErr := in.SelectionResult(result, err)

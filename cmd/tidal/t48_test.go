@@ -13,6 +13,7 @@ import (
 
 type reviewedEdit struct {
 	ID, AccountID, State, Target string
+	Deadline                     time.Time
 	Changes                      []struct{ Op, Ref, EntryID, BeforeEntryID string }
 	Before, After                *reviewedList
 }
@@ -201,6 +202,44 @@ const (
 	b48   = "102/slot-2"
 	aba48 = a48 + " " + b48 + " 101/slot-3"
 )
+
+func TestT48PendingCreateShow(t *testing.T) {
+	f := (&disposable{pageSize: 20}).editor(t)
+	p := f.preview(t, "create Gym", "create", "")
+	if !p.Deadline.Equal(f.now.Add(30 * time.Minute)) {
+		t.Fatal("unexpected proposal deadline", p.Deadline)
+	}
+	out, _ := f.run(t, 0, "proposal", "show", p.ID, "--json")
+	var shown struct {
+		Status string
+		Data   []map[string]any
+	}
+	if json.Unmarshal([]byte(out), &shown) != nil || shown.Status != "ok" || len(shown.Data) != 1 {
+		t.Fatal(out)
+	}
+	row := shown.Data[0]
+	if row["id"] != p.ID || row["state"] != "pending" || row["deadline"] != p.Deadline.UTC().Format(time.RFC3339Nano) {
+		t.Fatal("inspection changed the pending proposal", out)
+	}
+	changes, ok := row["changes"].([]any)
+	if !ok || len(changes) != 1 {
+		t.Fatal("expected one change", out)
+	}
+	change, ok := changes[0].(map[string]any)
+	if _, explicit := change["request"]; !ok || change["op"] != "create" || explicit {
+		t.Fatal("unbatched create should use the change index as request number", out)
+	}
+	for _, key := range []string{"verified", "pending", "failed", "unverified", "created", "differences"} {
+		if _, present := row[key]; present {
+			t.Fatal("unexpected approval progress", key)
+		}
+	}
+	f.Lock()
+	defer f.Unlock()
+	if len(f.writes) != 0 {
+		t.Fatal("inspection dispatched a change")
+	}
+}
 
 func TestT48Cancel(t *testing.T) {
 	f := (&disposable{pageSize: 2, name: "Gym", visibility: "UNLISTED", entries: []removalItem{{"101", "kept"}}}).editor(t)
